@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Next.js
+web/.next/
+web/out/
+web/build/
+
+# Environment variables (NEVER commit secrets)
+.env
+.env.local
+.env.*.local
+*.env
+
+# Flutter / Dart
+mobile_flutter/.dart_tool/
+mobile_flutter/.packages
+mobile_flutter/build/
+mobile_flutter/.flutter-plugins
+mobile_flutter/.flutter-plugins-dependencies
+mobile_flutter/**/*.g.dart
+mobile_flutter/**/*.freezed.dart
+
+# Logs & OS
+*.log
+*.apk
+web/.vercel/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vercel
+.vscode/.ropeproject
