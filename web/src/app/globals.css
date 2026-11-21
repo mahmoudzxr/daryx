@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme {
+  --color-daryx-teal: #0B4A3A;
+  --color-daryx-teal-hover: #08382B;
+  --color-daryx-teal-tint: #E8F1EE;
+  --color-daryx-charcoal: #12191B;
+  --color-daryx-onyx: #0C0E10;
+  --color-daryx-gold: #C59F53;
+  --color-daryx-gold-tint: #F7F1E2;
+  --color-daryx-ivory: #F4F2E9;
+  --color-daryx-white: #FFFFFF;
+  --color-daryx-border: #E4E0D2;
+  --color-daryx-dark-border: #222B2E;
+  --color-daryx-muted: #4A5558;
+  --font-sans: var(--font-jakarta), var(--font-arabic), system-ui, sans-serif;
+  --font-arabic: var(--font-arabic), "IBM Plex Sans Arabic", "Cairo", sans-serif;
+}
+
+:root {
+  --daryx-teal: #0B4A3A;
+  --daryx-charcoal: #12191B;
+  --daryx-onyx: #0C0E10;
+  --daryx-gold: #C59F53;
+  --daryx-ivory: #F4F2E9;
+  --daryx-white: #FFFFFF;
+  --daryx-border: #E4E0D2;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #F4F2E9;
+  color: #0C0E10;
+}
+
+body {
+  background-color: #F4F2E9;
+  color: #0C0E10;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Leaflet Price Pin Styling */
+.daryx-map-pin {
+  background: #12191B;
+  color: #FFFFFF;
+  border: 1.5px solid #C59F53;
+  border-radius: 9999px;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px -4px rgba(12, 14, 16, 0.38);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.daryx-map-pin:hover,
+.daryx-map-pin-active {
+  background: #0B4A3A !important;
+  color: #FFFFFF !important;
+  border-color: #C59F53 !important;
+  transform: scale(1.08) translateY(-2px);
+  z-index: 999 !important;
+}
+
+.leaflet-container {
+  font-family: inherit !important;
+  background: #EAE6D7 !important;
+}
