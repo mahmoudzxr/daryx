@@ -23,6 +23,14 @@ mobile_flutter/.flutter-plugins-dependencies
 mobile_flutter/**/*.g.dart
 mobile_flutter/**/*.freezed.dart
 
+# Internal planning & brand specification docs (keep local, exclude from repo)
+BLUEPRINT.md
+BRAND_IDENTITY.md
+DESIGN.md
+AqarLink_Production_Master_Blueprint.md
+Daryx_brand_identity_logo*.jpg
+docs/
+
 # Logs & OS
 *.log
 *.apk

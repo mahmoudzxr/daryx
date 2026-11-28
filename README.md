@@ -1,79 +1,66 @@
-# Daryx (داريكس) | Where Architecture Meets Clarity
+<div align="center">
 
-> **Full-Stack Luxury Real Estate Marketplace, Geospatial Map Portal, Executive Broker CRM & Flutter Mobile App**
-> **Tagline (EN):** *Where Architecture Meets Clarity.*
-> **Tagline (AR):** *العقار برؤية معمارية واضحة.*
+# Daryx | داريكس
 
----
+**Where Architecture Meets Clarity — العقار برؤية معمارية واضحة**
 
-## 1. Brand Identity System (Specification Sheets 01 & 03)
+[![Next.js](https://img.shields.io/badge/Next.js-15%20%7C%20React%2019-12191B?style=for-the-badge&logo=next.js&logoColor=white)](https://quick-opal-qkxri5p.tmp.now/en)
+[![Flutter](https://img.shields.io/badge/Flutter-3.x%20%7C%20Dart%203-0B4A3A?style=for-the-badge&logo=flutter&logoColor=white)](https://github.com/zxrelking/daryx/releases/latest)
+[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS%20%2B%20Realtime-0B4A3A?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
+[![OpenStreetMap](https://img.shields.io/badge/Geospatial-Leaflet%20%2B%20flutter__map-C59F53?style=for-the-badge&logo=openstreetmap&logoColor=12191B)](https://www.openstreetmap.org)
+[![Release](https://img.shields.io/github/v/release/zxrelking/daryx?style=for-the-badge&color=C59F53&label=Android%20APK)](https://github.com/zxrelking/daryx/releases/latest)
 
-**Daryx (داريكس)** combines **"Dar"** (*Home*) with **"Apex/X"** (*Architectural Excellence*), replacing noisy classifieds density with calm travertine warmth, razor-sharp Swiss geometric typography, and instant real-time Web ↔ Flutter Broker CRM synchronization.
+[🌐 Live Storefront (`EN`)](https://quick-opal-qkxri5p.tmp.now/en) · [🌐 البوابة العقارية (`AR`)](https://quick-opal-qkxri5p.tmp.now/ar) · [📊 Executive Broker CRM](https://quick-opal-qkxri5p.tmp.now/en/crm) · [📈 Market Intelligence](https://quick-opal-qkxri5p.tmp.now/en/intelligence) · [⬇️ Download Android APK (`v1.0.0`)](https://github.com/zxrelking/daryx/releases/download/v1.0.0/Daryx-release.apk)
 
-| Token | Role | HEX | RGB | Usage |
-| :--- | :--- | :--- | :--- | :--- |
-| **Deep Teal** | Primary Brand Accent | `#0B4A3A` | `11, 74, 58` | Verified badges, active map pins, primary conversion CTAs |
-| **Dark Charcoal** | Primary Dark Surface | `#12191B` | `18, 25, 27` | Editorial headers, navigation bar, reversed CRM rail |
-| **Warm Gold** | Prestige Highlight | `#C59F53` | `197, 159, 83` | Featured compound tags, verified advisor rings, reversed monogram |
-| **Warm Off-White** | Travertine Canvas | `#F4F2E9` | `244, 242, 233` | Primary page canvas & warm editorial breathing room |
-| **Onyx Black** | Deep Obsidian Ink | `#0C0E10` | `12, 14, 16` | High-contrast display headlines & dark-mode surfaces |
-| **Optic White** | Pure Surface | `#FFFFFF` | `255, 255, 255` | Elevated property cards, Smart Search bar, modals |
-
-- **Typography:** `Plus Jakarta Sans` (English LTR) + `IBM Plex Sans Arabic` (Arabic RTL)
-- **Google Stitch Project ID:** `2501735774622682706` ([DESIGN.md](./DESIGN.md))
-- **Live Supabase Project ID:** `ikbtfvevphcvyaromjly` (`eu-central-1`)
+</div>
 
 ---
 
-## 2. Architecture & Monorepo Structure
+## ✨ Overview
+
+**Daryx (داريكس)** is a full-stack bilingual (**Arabic RTL** & **English LTR**) luxury real estate marketplace, geospatial property explorer, executive broker CRM, and synchronized **Flutter** mobile application built on a shared **Supabase** backend.
+
+- 🏛️ **Public Marketplace (`/en` & `/ar`):** Multi-facet smart search, bilingual natural-language search filter previews, regional currency switching (`EGP`, `SAR`, `AED`, `USD`), split-screen OpenStreetMap/Leaflet radar with price pins, collaborative co-buyer shortlists, and verified provenance labels.
+- 📐 **Architectural Property Pages:** High-resolution bento gallery, interactive **8–10 Year Developer Installment & Mortgage Calculator**, **Investment & Rental Yield Scenario Calculator**, modelled valuation band, append-only price history log, and rich `RealEstateListing` JSON-LD structured data.
+- 📊 **Executive Broker CRM (`/en/crm` & `/ar/crm`):** Visual 4-stage Leads Kanban pipeline with explainable lead scoring, real-time Web ↔ Flutter buyer-broker chat (`<300ms` via Supabase Realtime), inventory CRUD with one-click `<24h` availability reconfirmation, and listing quality moderation.
+- 📈 **Market Intelligence & Resident Community (`/en/intelligence`):** Area price-per-m² median & interquartile distributions with explicit data-class methodology badges and moderated resident compound reviews.
+- 📱 **Flutter Mobile App (`mobile_flutter/`):** Material 3 bilingual RTL/LTR app with live Haversine GPS radar (`flutter_map`), optimistic favorites, instant viewing requests, and live broker chat.
+
+---
+
+## 🏗️ Project Structure
 
 ```text
-01-aqarlink-realestate/
-├── DESIGN.md                         # Semantic Design System exported for Google Stitch
-├── BLUEPRINT.md                      # Full-stack engineering & SEO specification
-├── BRAND_IDENTITY.md                 # Brand strategy & Google Flow prompt sheet
+daryx/
 ├── backend/
-│   └── supabase/migrations/
-│       ├── 001_initial_schema.sql    # PostgreSQL tables, CHECK constraints, composite & spatial indexes, Haversine RPC
-│       ├── 002_rls_and_storage.sql   # 100% Row Level Security policies, 5MB property-media storage bucket, Realtime publication
-│       └── 003_seed_data.sql         # Verified Egyptian brokers, premier compounds (Mivida, ZED, Marassi, IL Bosco), & 8 luxury residences
-├── web/                              # Next.js App Router (React 19 + TypeScript + Tailwind CSS v4)
-│   ├── src/app/[locale]/page.tsx     # Bilingual (/en LTR & /ar RTL) Storefront, Smart Search & Split-Screen Leaflet Map
-│   ├── src/app/[locale]/properties/[slug]/page.tsx # Property Detail, Bento Gallery, 8-10 Yr Installment Calculator & JSON-LD
-│   ├── src/app/[locale]/crm/page.tsx # Executive Broker CRM: KPIs, 4-Stage Leads Kanban, Property CRUD & Live Chat
-│   ├── src/app/api/leads/route.ts    # Zod-validated Lead API with rate limiting & anti-spam honeypot
-│   ├── src/app/sitemap.ts            # Localized /en & /ar dynamic XML sitemap
-│   └── src/app/robots.ts             # SEO robots rules disallowing /crm and /api
-└── mobile_flutter/                   # Flutter 3 + Dart 3 + Riverpod + GoRouter + flutter_map + Supabase Realtime
-    ├── pubspec.yaml
-    └── lib/
-        ├── main.dart
-        ├── core/theme/daryx_theme.dart
-        ├── core/models/property_model.dart
-        ├── core/providers/daryx_providers.dart
-        └── features/shell/daryx_mobile_shell.dart
+│   └── supabase/migrations/          # PostgreSQL schema, 100% RLS policies, Haversine RPC & seed data
+├── web/                              # Next.js App Router (React 19, TypeScript, Tailwind CSS v4)
+│   └── src/
+│       ├── app/[locale]/             # Bilingual Storefront, Property Details, CRM & Market Intelligence
+│       ├── components/               # Daryx UI components, Leaflet Map, Calculators & Kanban CRM
+│       └── lib/                      # Supabase client, i18n dictionaries, currency & search engines
+└── mobile_flutter/                   # Flutter 3 (Dart 3, Riverpod, GoRouter, flutter_map, Supabase Realtime)
+    ├── android/                      # Android configuration & Daryx launcher icons
+    └── lib/                          # Theme, models, Riverpod providers & mobile shell
 ```
 
 ---
 
-## 3. Running Locally
+## 🚀 Quick Start
 
-### Web Portal & Broker CRM (`web/`)
+### 1. Web Storefront & Broker CRM (`web/`)
 ```bash
 cd web
 cp .env.example .env.local
 npm install
 npm run dev
 ```
-- **English Storefront (LTR):** `http://localhost:3000/en`
-- **Arabic Storefront (RTL):** `http://localhost:3000/ar`
-- **Executive Broker CRM:** `http://localhost:3000/en/crm` (or `/ar/crm`)
 
-### Flutter Mobile App (`mobile_flutter/`)
+### 2. Flutter Mobile App (`mobile_flutter/`)
 ```bash
 cd mobile_flutter
 flutter pub get
 flutter run \
   --dart-define=SUPABASE_URL=https://ikbtfvevphcvyaromjly.supabase.co \
-  --dart-define=SUPABASE_ANON_KEY=<your-anon-key>
+  --dart-define=SUPABASE_ANON_KEY=<your-supabase-anon-key>
 ```
