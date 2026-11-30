@@ -6,7 +6,7 @@ import {
   fetchCompounds,
   fetchPublishedProperties,
 } from "@/lib/data/queries";
-import { getDictionary } from "@/lib/i18n/dictionaries";
+import { buildLocalizedMetadata } from "@/lib/seo/metadata";
 import type { Locale } from "@/lib/types/database";
 
 export const revalidate = 60;
@@ -18,24 +18,17 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale: rawLocale } = await params;
   const locale: Locale = rawLocale === "ar" ? "ar" : "en";
-  const dict = getDictionary(locale);
-  const siteUrl =
-    process.env.NEXT_PUBLIC_SITE_URL || "https://daryx.vercel.app";
 
-  return {
-    title:
-      locale === "ar"
-        ? "داريكس (Daryx) | العقار برؤية معمارية واضحة — عقارات مصر الفاخرة"
-        : "Daryx (داريكس) | Where Architecture Meets Clarity",
-    description: dict.subTagline,
-    alternates: {
-      canonical: `${siteUrl}/${locale}`,
-      languages: {
-        en: `${siteUrl}/en`,
-        "ar-EG": `${siteUrl}/ar`,
-      },
-    },
-  };
+  return buildLocalizedMetadata({
+    locale,
+    path: "",
+    titleEn: "DARYX | Where Architecture Meets Clarity — Verified Luxury Real Estate",
+    titleAr: "داريكس (DARYX) | حيث تلتقي العمارة بالوضوح — عقارات مصر الموثقة",
+    descriptionEn:
+      "Search verified luxury villas, apartments, chalets, and primary developer projects across New Cairo, Sheikh Zayed, North Coast, and New Capital with explicit source provenance.",
+    descriptionAr:
+      "اكتشف وحدات للبيع والإيجار ومشاريع المطورين الموثقة في القاهرة الجديدة والشيخ زايد والساحل الشمالي والعاصمة الإدارية بمصدر إدراج واضح ومؤشرات أسعار حية.",
+  });
 }
 
 export default async function StorefrontPage({

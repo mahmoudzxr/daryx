@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { buildLocalizedMetadata } from "@/lib/seo/metadata";
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -9,6 +11,25 @@ import { formatEGP } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/types/database";
 
 export const revalidate = 60;
+
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale = rawLocale === "ar" ? "ar" : "en";
+  return buildLocalizedMetadata({
+    locale,
+    path: "/projects",
+    titleEn: "New Developer Projects & Compounds in Egypt — 8 to 10 Year Plans",
+    titleAr: "المشاريع الجديدة والكمبوندات في مصر — خطط سداد حتى 10 سنوات",
+    descriptionEn: "Compare primary developer launches including Mivida, ZED West, Marassi, and IL Bosco with verified down payments and delivery timelines.",
+    descriptionAr: "قارن أحدث مشاريع المطورين مثل ميفيدا وزد ويست ومراسي وإل بوسكو بمقدمات حقيقية ومواعيد استلام موثقة.",
+    noIndex: false,
+  });
+}
 
 export default async function NewProjectsPage({
   params,

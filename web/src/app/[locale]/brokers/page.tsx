@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { buildLocalizedMetadata } from "@/lib/seo/metadata";
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -8,6 +10,25 @@ import { fetchAgencies, fetchBrokers } from "@/lib/data/queries";
 import type { Locale } from "@/lib/types/database";
 
 export const revalidate = 60;
+
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale = rawLocale === "ar" ? "ar" : "en";
+  return buildLocalizedMetadata({
+    locale,
+    path: "/brokers",
+    titleEn: "Verified Real Estate Brokers & Agencies Directory — DARYX",
+    titleAr: "دليل الوسطاء والوكالات العقارية المعتمدة — داريكس",
+    descriptionEn: "Connect with DARYX-approved independent brokers, luxury agencies, and developer advisors across Egypt.",
+    descriptionAr: "تواصل مباشرة مع الوسطاء المعتمدين والوكالات العقارية ومستشاري المطورين الموثقين على منصة داريكس.",
+    noIndex: false,
+  });
+}
 
 export default async function BrokersDirectoryPage({
   params,

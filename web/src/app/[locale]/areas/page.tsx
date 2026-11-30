@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { buildLocalizedMetadata } from "@/lib/seo/metadata";
 import React from "react";
 import Link from "next/link";
 import { MapPin, TrendingUp } from "lucide-react";
@@ -8,6 +10,25 @@ import { formatEGP } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/types/database";
 
 export const revalidate = 60;
+
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  const { locale: rawLocale } = await params;
+  const locale = rawLocale === "ar" ? "ar" : "en";
+  return buildLocalizedMetadata({
+    locale,
+    path: "/areas",
+    titleEn: "Egypt Real Estate Area Guides & Median Price per m²",
+    titleAr: "دليل مناطق مصر العقارية ومتوسط سعر المتر",
+    descriptionEn: "Explore live asking-price medians per square meter, YoY growth, and neighborhood guides for New Cairo, Sheikh Zayed, North Coast, and New Capital.",
+    descriptionAr: "تعرّف على وسيط سعر المتر ونسبة النمو السنوي ودليل الأحياء في القاهرة الجديدة والشيخ زايد والساحل الشمالي والعاصمة الإدارية.",
+    noIndex: false,
+  });
+}
 
 export default async function AreasPage({
   params,
