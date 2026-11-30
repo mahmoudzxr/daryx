@@ -1,5 +1,9 @@
 <div align="center">
 
+<img src="assets/showcase/banner.jpg" alt="DARYX — داريكس PropTech Platform Banner" width="100%" />
+
+<br />
+
 # DARYX | داريكس
 
 **Where Architecture Meets Clarity — حيث تلتقي العمارة بالوضوح**
@@ -94,6 +98,20 @@ Real live captures of the rebuilt **4-tab Flutter Mobile App** connected to Supa
 | **Property Manager** | `manager@daryx.eg` | `/pro` | Managed Units & Rental Enquiries |
 | **Pending Applicant** | `pending@daryx.eg` | `/pro` | Held in `Under Review` state until Ops approves |
 | **Operations Admin** | `ops@daryx.eg` | `/ops` | Full Internal Operations Console + Audit Logging |
+
+---
+
+## 📂 Full Source Code Navigation (All 3 Web Portals + Mobile App + Backend)
+
+Every single surface of the DARYX platform is included in full inside this repository:
+
+| Platform Surface | Direct Source Code Links |
+| :--- | :--- |
+| **1. Customer Website (`EN` & `AR RTL`)** | [`web/src/app/[locale]/`](web/src/app/%5Blocale%5D) · [`web/src/components/catalog/`](web/src/components/catalog) · [`web/src/components/property/`](web/src/components/property) · [`web/src/components/account/`](web/src/components/account) |
+| **2. Professional Dashboard (`/pro`)** | [`web/src/app/pro/`](web/src/app/pro) · [`web/src/components/pro/`](web/src/components/pro) |
+| **3. Internal Operations Console (`/ops`)** | [`web/src/app/ops/`](web/src/app/ops) · [`web/src/components/ops/`](web/src/components/ops) |
+| **4. Flutter Mobile App (`Android`)** | [`mobile_flutter/lib/`](mobile_flutter/lib) · [`mobile_flutter/android/`](mobile_flutter/android) |
+| **5. Supabase SQL & RLS Migrations** | [`backend/supabase/migrations/`](backend/supabase/migrations) |
 
 ---
 
