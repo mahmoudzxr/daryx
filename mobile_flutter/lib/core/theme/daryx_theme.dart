@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// DARYX (داريكس) v3.0 Official Modern Gradient Brand Palette
-/// Specification Sheets 01 & 02 — Strictly NO gold clutter
+/// DARYX (داريكس) Official Brand Palette — Specification Sheets 01 & 02
+/// Clean Apple-inspired luxury aesthetic: 75% Warm Cream & White, Dark Ink, Deep Teal Gradient accents.
 class DaryxColors {
   static const Color dark = Color(0xFF0C1014); // RGB(12, 16, 20)
   static const Color teal = Color(0xFF054C4B); // RGB(5, 76, 75)
   static const Color tealLuminous = Color(0xFF0C6F6D);
-  static const Color tealHover = Color(0xFF043B3A);
   static const Color cream = Color(0xFFF7F4EC); // RGB(247, 244, 236)
   static const Color softCream = Color(0xFFF1EEE6);
   static const Color white = Color(0xFFFFFFFF);
@@ -17,16 +16,16 @@ class DaryxColors {
   static const Color warning = Color(0xFFA96C18);
   static const Color error = Color(0xFFB43A36);
 
-  static const LinearGradient heroGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [dark, Color(0xFF092627), teal],
-  );
-
   static const LinearGradient tealGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [teal, tealLuminous],
+  );
+
+  static const LinearGradient darkTealGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [dark, Color(0xFF0A2A2B), teal],
   );
 }
 
@@ -54,16 +53,18 @@ class DaryxTheme {
         displayColor: DaryxColors.dark,
       ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: DaryxColors.dark,
-        foregroundColor: DaryxColors.white,
+        backgroundColor: DaryxColors.cream,
+        foregroundColor: DaryxColors.dark,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
       ),
       cardTheme: CardThemeData(
         color: DaryxColors.white,
         elevation: 0,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: DaryxColors.border, width: 1),
         ),
       ),
@@ -71,26 +72,21 @@ class DaryxTheme {
   }
 }
 
-/// Official DARYX (داريكس) Geometric "D" + Archway + Location Pin Monogram Widget
+/// Official DARYX (داريكس) Brand Lockup — Clean Dark & Deep Teal (No Gold)
 class DaryxBrandLockup extends StatelessWidget {
-  final bool reversed;
+  final bool darkBg;
   final double size;
 
   const DaryxBrandLockup({
     super.key,
-    this.reversed = true,
+    this.darkBg = false,
     this.size = 32,
   });
 
   @override
   Widget build(BuildContext context) {
-    final outerColor = reversed ? DaryxColors.white : DaryxColors.dark;
-    final innerColor =
-        reversed ? const Color(0xFF5EEAD4) : DaryxColors.teal;
-    final latinColor = reversed ? DaryxColors.white : DaryxColors.dark;
-    final subColor = reversed
-        ? DaryxColors.white.withValues(alpha: 0.72)
-        : DaryxColors.secondaryText;
+    final mainColor = darkBg ? DaryxColors.white : DaryxColors.dark;
+    final accentColor = darkBg ? DaryxColors.cream : DaryxColors.teal;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -100,14 +96,20 @@ class DaryxBrandLockup extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(9),
-            gradient: reversed ? DaryxColors.tealGradient : null,
-            border: Border.all(color: outerColor.withValues(alpha: 0.85), width: 2),
+            gradient: DaryxColors.tealGradient,
+            boxShadow: [
+              BoxShadow(
+                color: DaryxColors.teal.withValues(alpha: 0.22),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
           alignment: Alignment.center,
-          child: Icon(
+          child: const Icon(
             Icons.location_on_rounded,
-            size: size * 0.56,
-            color: innerColor,
+            size: 18,
+            color: DaryxColors.white,
           ),
         ),
         const SizedBox(width: 10),
@@ -120,31 +122,22 @@ class DaryxBrandLockup extends StatelessWidget {
                 Text(
                   'DARYX',
                   style: TextStyle(
-                    color: latinColor,
+                    color: mainColor,
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
-                    letterSpacing: 1.6,
+                    letterSpacing: 1.5,
                   ),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   'داريكس',
                   style: TextStyle(
-                    color: innerColor,
+                    color: accentColor,
                     fontWeight: FontWeight.w700,
                     fontSize: 15,
                   ),
                 ),
               ],
-            ),
-            Text(
-              'PROPTECH PLATFORM',
-              style: TextStyle(
-                color: subColor,
-                fontWeight: FontWeight.w600,
-                fontSize: 8,
-                letterSpacing: 1.9,
-              ),
             ),
           ],
         ),

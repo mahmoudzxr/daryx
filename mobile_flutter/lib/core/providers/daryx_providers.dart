@@ -2,29 +2,56 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/property_model.dart';
 
-/// Bilingual Arabic RTL ('ar') / English LTR ('en') provider
+/// Bilingual Arabic RTL ('ar') / English LTR ('en')
 final localeProvider = StateProvider<String>((ref) => 'en');
 
-/// Search query & listing mode ('all' | 'sale' | 'rent') & category filter
+/// Search & Filter states
 final searchQueryProvider = StateProvider<String>((ref) => '');
-final listingModeProvider = StateProvider<String>((ref) => 'all');
+final listingModeProvider = StateProvider<String>((ref) => 'all'); // all | sale | rent
 final selectedCategoryProvider = StateProvider<String>((ref) => 'all');
 
-/// Live Favorites synced with Supabase `public.favorites` when signed in
+/// Auth revision counter (bump on sign-in / sign-out to refresh user-scoped data)
+final authRevisionProvider = StateProvider<int>((ref) => 0);
+
+/// Live Properties from Supabase with REAL `property_media` & `broker` joins
+final propertiesProvider = FutureProvider<List<DaryxProperty>>((ref) async {
+  final client = Supabase.instance.client;
+  final rows = await client
+      .from('properties')
+      .select(
+        '*, media:property_media(public_url, is_cover, sort_order), broker:profiles(full_name, full_name_ar, agency_name, phone, whatsapp)',
+      )
+      .eq('status', 'published')
+      .order('is_featured', ascending: false)
+      .order('created_at', ascending: false);
+
+  return (rows as List)
+      .map((r) => DaryxProperty.fromMap(Map<String, dynamic>.from(r as Map)))
+      .toList();
+});
+
+/// Favorites synced with Supabase `public.favorites` (composite key: user_id, property_id)
 class FavoritesNotifier extends StateNotifier<Set<String>> {
   FavoritesNotifier() : super({});
 
   Future<void> syncFromSupabase() async {
     final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return;
-    final rows = await Supabase.instance.client
-        .from('favorites')
-        .select('property_id')
-        .eq('user_id', user.id);
-    state = (rows as List).map((r) => r['property_id'].toString()).toSet();
+    if (user == null) {
+      state = {};
+      return;
+    }
+    try {
+      final rows = await Supabase.instance.client
+          .from('favorites')
+          .select('property_id')
+          .eq('user_id', user.id);
+      state = (rows as List).map((r) => r['property_id'].toString()).toSet();
+    } catch (_) {
+      // Keep current state safely
+    }
   }
 
-  Future<void> toggle(String propertyId) async {
+  Future<bool> toggle(String propertyId) async {
     final isSaved = state.contains(propertyId);
     if (isSaved) {
       state = {...state}..remove(propertyId);
@@ -34,18 +61,24 @@ class FavoritesNotifier extends StateNotifier<Set<String>> {
 
     final user = Supabase.instance.client.auth.currentUser;
     if (user != null) {
-      if (isSaved) {
-        await Supabase.instance.client
-            .from('favorites')
-            .delete()
-            .eq('user_id', user.id)
-            .eq('property_id', propertyId);
-      } else {
-        await Supabase.instance.client
-            .from('favorites')
-            .upsert({'user_id': user.id, 'property_id': propertyId});
+      try {
+        if (isSaved) {
+          await Supabase.instance.client
+              .from('favorites')
+              .delete()
+              .eq('user_id', user.id)
+              .eq('property_id', propertyId);
+        } else {
+          await Supabase.instance.client.from('favorites').upsert(
+            {'user_id': user.id, 'property_id': propertyId},
+            onConflict: 'user_id,property_id',
+          );
+        }
+      } catch (_) {
+        // Optimistic state retained
       }
     }
+    return !isSaved;
   }
 }
 
@@ -54,44 +87,65 @@ final favoritesProvider =
   (ref) => FavoritesNotifier(),
 );
 
-/// Live Supabase Realtime Stream of Published Properties (<300ms Web <-> Flutter sync)
-final livePropertiesStreamProvider =
-    StreamProvider<List<DaryxProperty>>((ref) {
+/// User's Viewing Appointments (Rock-solid FutureProvider, NO Realtime crash!)
+final appointmentsProvider =
+    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(authRevisionProvider);
   final client = Supabase.instance.client;
-  return client
-      .from('properties')
-      .stream(primaryKey: ['id'])
-      .eq('status', 'published')
-      .order('created_at', ascending: false)
-      .map((rows) => rows.map(DaryxProperty.fromMap).toList());
-});
+  final user = client.auth.currentUser;
+  if (user == null || user.email == null) return [];
 
-/// Live Supabase Stream of Viewing Appointments (Activity Tab)
-final liveAppointmentsStreamProvider =
-    StreamProvider<List<Map<String, dynamic>>>((ref) {
-  final client = Supabase.instance.client;
-  return client
+  final rows = await client
       .from('appointments')
-      .stream(primaryKey: ['id'])
+      .select('*')
+      .eq('customer_email', user.email!)
       .order('scheduled_at', ascending: true);
+
+  return (rows as List)
+      .map((r) => Map<String, dynamic>.from(r as Map))
+      .toList();
 });
 
-/// Live Supabase Stream of Saved Searches (Saved Tab)
-final liveSavedSearchesStreamProvider =
-    StreamProvider<List<Map<String, dynamic>>>((ref) {
+/// User's Saved Search Alerts (Rock-solid FutureProvider, NO Realtime crash!)
+final savedSearchesProvider =
+    FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  ref.watch(authRevisionProvider);
   final client = Supabase.instance.client;
-  return client
+  final user = client.auth.currentUser;
+  if (user == null || user.email == null) return [];
+
+  final rows = await client
       .from('saved_searches')
-      .stream(primaryKey: ['id'])
+      .select('*')
+      .eq('user_email', user.email!)
       .order('created_at', ascending: false);
+
+  return (rows as List)
+      .map((r) => Map<String, dynamic>.from(r as Map))
+      .toList();
 });
 
-/// Live Supabase Realtime Stream of Direct Messages (Inbox Tab)
-final liveInboxMessagesStreamProvider =
-    StreamProvider<List<Map<String, dynamic>>>((ref) {
+/// User's Customer Profile from `public.profiles`
+final userProfileProvider =
+    FutureProvider<Map<String, dynamic>?>((ref) async {
+  ref.watch(authRevisionProvider);
   final client = Supabase.instance.client;
-  return client
-      .from('messages')
-      .stream(primaryKey: ['id'])
-      .order('created_at', ascending: false);
+  final user = client.auth.currentUser;
+  if (user == null) return null;
+
+  try {
+    final row = await client
+        .from('profiles')
+        .select('id, user_id, full_name, email, phone, account_type')
+        .eq('user_id', user.id)
+        .maybeSingle();
+    if (row != null) return Map<String, dynamic>.from(row);
+  } catch (_) {}
+
+  return {
+    'full_name': user.email?.split('@').first ?? 'Customer',
+    'email': user.email ?? '',
+    'phone': '',
+    'account_type': 'customer',
+  };
 });
