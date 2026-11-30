@@ -4,29 +4,43 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowUpRight,
   BarChart3,
+  Bell,
   Building2,
   Calendar,
+  Camera,
   CheckCircle2,
   CreditCard,
+  Download,
+  Edit3,
   FileCheck2,
   Home,
   Inbox,
+  KeyRound,
   LayoutDashboard,
   Lock,
   LogOut,
   Megaphone,
   Plus,
+  Receipt,
   RefreshCw,
   Send,
   Settings,
   ShieldCheck,
   Sparkles,
+  Upload,
   User,
   Users,
-  X,
 } from "lucide-react";
 import { DaryxLogo } from "@/components/brand/DaryxLogo";
+import {
+  CheckoutGatewayModal,
+  LeadEditorModal,
+  ListingEditorModal,
+  ViewingEditorModal,
+  type AppointmentRecord,
+} from "@/components/pro/ProModals";
 import { supabase } from "@/lib/supabase/client";
 import type {
   Compound,
@@ -47,21 +61,18 @@ interface ProProfile {
   id: string;
   user_id?: string;
   full_name: string;
+  full_name_ar?: string | null;
   email: string;
   account_type: string;
   supplier_role: SupplierRole | null;
   approval_status: string;
   agency_name: string | null;
+  agency_name_ar?: string | null;
   phone: string | null;
-}
-
-interface AppointmentItem {
-  id: string;
-  customer_name: string;
-  customer_email: string;
-  scheduled_at: string;
-  status: string;
-  location_note: string | null;
+  whatsapp?: string | null;
+  avatar_url?: string | null;
+  bio?: string | null;
+  years_experience?: number | null;
 }
 
 interface MessageItem {
@@ -70,6 +81,15 @@ interface MessageItem {
   sender_role: string | null;
   body: string;
   created_at: string;
+}
+
+interface InvoiceItem {
+  txId: string;
+  planName: string;
+  amountEgp: number;
+  method: string;
+  cycle: string;
+  date: string;
 }
 
 const ROLE_LABELS: Record<SupplierRole, { title: string; tabs: string[] }> = {
@@ -82,6 +102,7 @@ const ROLE_LABELS: Record<SupplierRole, { title: string; tabs: string[] }> = {
       "Calendar",
       "Messages",
       "Verification",
+      "My Profile",
       "Settings",
     ],
   },
@@ -94,6 +115,7 @@ const ROLE_LABELS: Record<SupplierRole, { title: string; tabs: string[] }> = {
       "Calendar",
       "Messages",
       "Authorization Docs",
+      "My Profile",
       "Settings",
     ],
   },
@@ -108,6 +130,7 @@ const ROLE_LABELS: Record<SupplierRole, { title: string; tabs: string[] }> = {
       "Messages",
       "Performance",
       "Marketing",
+      "Verification",
       "My Profile",
       "Subscription",
       "Settings",
@@ -156,14 +179,39 @@ const ROLE_LABELS: Record<SupplierRole, { title: string; tabs: string[] }> = {
       "Calendar",
       "Contacts",
       "Messages",
+      "My Profile",
       "Settings",
     ],
   },
   other_supplier: {
     title: "Approved Supplier Workspace",
-    tabs: ["Overview", "Listings", "Leads", "Calendar", "Messages", "Settings"],
+    tabs: ["Overview", "Listings", "Leads", "Calendar", "Messages", "My Profile", "Settings"],
   },
 };
+
+const PLANS = [
+  {
+    id: "starter" as const,
+    name: "Starter Supplier",
+    monthlyEgp: 2500,
+    desc: "Up to 10 verified listings with standard source provenance badge.",
+    features: ["10 Active Listings", "Lead Inbox & Calendar", "Standard Support"],
+  },
+  {
+    id: "pro_growth" as const,
+    name: "Pro Growth",
+    monthlyEgp: 7900,
+    desc: "Unlimited listings, full Lead CRM, multi-photo gallery & AI copy studio.",
+    features: ["Unlimited Verified Listings", "Full CRM & Viewing Scheduler", "AI Marketing Studio"],
+  },
+  {
+    id: "enterprise" as const,
+    name: "Developer Enterprise",
+    monthlyEgp: 24000,
+    desc: "Multi-project hub, priority placement, team seats & dedicated account SLA.",
+    features: ["Unlimited Projects & Units", "Multi-Agent Seats", "Dedicated Ops SLA"],
+  },
+];
 
 interface ProWorkspacePortalProps {
   initialProperties: PropertyWithRelations[];
@@ -171,11 +219,6 @@ interface ProWorkspacePortalProps {
   compounds: Compound[];
 }
 
-/**
- * Section 5 & Section 15.8 — Separate Professional Dashboard (/pro)
- * - 100% live Supabase CRUD across EVERY tab (Add Listing Modal, Lead Stage updates,
- *   Calendar status updates, Live Messages, AI Marketing with Human Approval, Profile Settings).
- */
 export function ProWorkspacePortal({
   initialProperties,
   initialLeads,
@@ -194,37 +237,67 @@ export function ProWorkspacePortal({
   const [properties, setProperties] =
     useState<PropertyWithRelations[]>(initialProperties);
   const [leads, setLeads] = useState<LeadWithRelations[]>(initialLeads);
-  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
   const [messages, setMessages] = useState<MessageItem[]>([]);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Add Listing Modal State
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [newTitleEn, setNewTitleEn] = useState("");
-  const [newTitleAr, setNewTitleAr] = useState("");
-  const [newCity, setNewCity] = useState("New Cairo");
-  const [newPrice, setNewPrice] = useState("16500000");
-  const [newArea, setNewArea] = useState("260");
-  const [newBeds, setNewBeds] = useState("4");
-  const [newType, setNewType] = useState<"villa" | "apartment" | "penthouse" | "chalet">("villa");
-  const [newMode, setNewMode] = useState<"sale" | "rent">("sale");
-  const [creatingListing, setCreatingListing] = useState(false);
+  // Interactive Editor Modals
+  const [listingModalOpen, setListingModalOpen] = useState(false);
+  const [editingListing, setEditingListing] = useState<PropertyWithRelations | null>(null);
+
+  const [leadModalOpen, setLeadModalOpen] = useState(false);
+  const [editingLead, setEditingLead] = useState<LeadWithRelations | null>(null);
+
+  const [viewingModalOpen, setViewingModalOpen] = useState(false);
+  const [editingViewing, setEditingViewing] = useState<AppointmentRecord | null>(null);
+
+  // Checkout Gateway Modal
+  const [checkoutPlan, setCheckoutPlan] = useState<(typeof PLANS)[number] | null>(null);
+  const [activePlanId, setActivePlanId] = useState<"starter" | "pro_growth" | "enterprise">("pro_growth");
+  const [invoices, setInvoices] = useState<InvoiceItem[]>([
+    {
+      txId: "DRX-PAY-904122",
+      planName: "Pro Growth",
+      amountEgp: 7900,
+      method: "Visa / Mastercard / Meeza",
+      cycle: "monthly",
+      date: "2026-11-01",
+    },
+  ]);
 
   // Messages composer
   const [replyBody, setReplyBody] = useState("");
 
-  // AI Marketing Draft (Human-in-the-loop approval)
-  const [selectedPropId, setSelectedPropId] = useState(
-    initialProperties[0]?.id || ""
-  );
+  // AI Marketing Draft
+  const [selectedPropId, setSelectedPropId] = useState(initialProperties[0]?.id || "");
   const [aiDraft, setAiDraft] = useState("");
   const [humanApproved, setHumanApproved] = useState(false);
 
-  // Editable Profile / Settings
+  // Verification submission
+  const [licenseRef, setLicenseRef] = useState("EG-RE-2026-88412");
+  const [verificationNote, setVerificationNote] = useState("");
+
+  // Full Editable Profile fields (Distinct from Settings!)
   const [editFullName, setEditFullName] = useState("");
-  const [editPhone, setEditPhone] = useState("");
+  const [editFullNameAr, setEditFullNameAr] = useState("");
   const [editAgency, setEditAgency] = useState("");
-  const [selectedPlan, setSelectedPlan] = useState<"starter" | "pro_growth" | "enterprise">("pro_growth");
+  const [editAgencyAr, setEditAgencyAr] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editWhatsapp, setEditWhatsapp] = useState("");
+  const [editAvatar, setEditAvatar] = useState("");
+  const [editBio, setEditBio] = useState("");
+  const [editYearsExp, setEditYearsExp] = useState("5");
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+
+  // Workspace Settings fields (Distinct from Profile!)
+  const [notifyEmail, setNotifyEmail] = useState(true);
+  const [notifyWhatsapp, setNotifyWhatsapp] = useState(true);
+  const [notifyPush, setNotifyPush] = useState(true);
+  const [defaultCurrency, setDefaultCurrency] = useState("EGP");
+  const [autoReplyText, setAutoReplyText] = useState(
+    "Thank you for contacting us on DARYX. Our specialist will confirm availability within 15 minutes."
+  );
+  const [newPassword, setNewPassword] = useState("");
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -244,9 +317,7 @@ export function ProWorkspacePortal({
 
     const { data: prof } = await supabase
       .from("profiles")
-      .select(
-        "id, user_id, full_name, email, account_type, supplier_role, approval_status, agency_name, phone"
-      )
+      .select("*")
       .eq("user_id", user.id)
       .single();
 
@@ -279,24 +350,42 @@ export function ProWorkspacePortal({
 
     setProfile(typedProf);
     setEditFullName(typedProf.full_name || "");
-    setEditPhone(typedProf.phone || "");
+    setEditFullNameAr(typedProf.full_name_ar || "");
     setEditAgency(typedProf.agency_name || "");
+    setEditAgencyAr(typedProf.agency_name_ar || "");
+    setEditPhone(typedProf.phone || "");
+    setEditWhatsapp(typedProf.whatsapp || "");
+    setEditAvatar(typedProf.avatar_url || "");
+    setEditBio(typedProf.bio || "");
+    setEditYearsExp(String(typedProf.years_experience || 5));
     setActiveTab("Overview");
 
-    const [{ data: appts }, { data: msgs }] = await Promise.all([
-      supabase
-        .from("appointments")
-        .select("*")
-        .order("scheduled_at", { ascending: true }),
-      supabase
-        .from("messages")
-        .select("id, sender_name, sender_role, body, created_at")
-        .order("created_at", { ascending: false })
-        .limit(25),
-    ]);
+    const [{ data: appts }, { data: msgs }, { data: liveProps }, { data: liveLeads }] =
+      await Promise.all([
+        supabase.from("appointments").select("*").order("scheduled_at", { ascending: true }),
+        supabase
+          .from("messages")
+          .select("id, sender_name, sender_role, body, created_at")
+          .order("created_at", { ascending: false })
+          .limit(25),
+        supabase
+          .from("properties")
+          .select("*, media:property_media(*)")
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("leads")
+          .select("*")
+          .order("created_at", { ascending: false }),
+      ]);
 
-    setAppointments((appts || []) as AppointmentItem[]);
+    setAppointments((appts || []) as AppointmentRecord[]);
     setMessages((msgs || []) as MessageItem[]);
+    if (liveProps && liveProps.length > 0) {
+      setProperties(liveProps as unknown as PropertyWithRelations[]);
+    }
+    if (liveLeads && liveLeads.length > 0) {
+      setLeads(liveLeads as unknown as LeadWithRelations[]);
+    }
     setLoading(false);
   };
 
@@ -308,10 +397,7 @@ export function ProWorkspacePortal({
     e.preventDefault();
     setAuthError(null);
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       setAuthError(error.message);
       setLoading(false);
@@ -326,7 +412,8 @@ export function ProWorkspacePortal({
     setRejectedReason(null);
   };
 
-  const handleReconfirm = async (propId: string) => {
+  const handleReconfirm = async (e: React.MouseEvent, propId: string) => {
+    e.stopPropagation();
     const nowIso = new Date().toISOString();
     await supabase
       .from("properties")
@@ -335,101 +422,98 @@ export function ProWorkspacePortal({
         verification_level: "availability_recently_confirmed",
       })
       .eq("id", propId);
-    notify("Availability re-confirmed (<24h stamp updated in Supabase).");
+    notify("Availability re-confirmed (<24h stamp updated).");
   };
 
-  const handleCreateListing = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!profile || !newTitleEn.trim()) return;
-    setCreatingListing(true);
-    const slug = `${newTitleEn
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "")}-${Date.now().toString().slice(-4)}`;
-
-    const cityArMap: Record<string, string> = {
-      "New Cairo": "القاهرة الجديدة",
-      "Sheikh Zayed": "الشيخ زايد",
-      "North Coast": "الساحل الشمالي",
-      "New Administrative Capital": "العاصمة الإدارية الجديدة",
-    };
-
-    const sourceMap: Record<SupplierRole, string> = {
-      owner_landlord: "owner",
-      authorized_representative: "authorized_representative",
-      broker_agent: "broker",
-      agency_admin: "agency",
-      developer: "developer",
-      property_manager: "property_manager",
-      other_supplier: "broker",
-    };
-
-    const { data, error } = await supabase
-      .from("properties")
-      .insert({
-        slug,
-        title_en: newTitleEn.trim(),
-        title_ar: newTitleAr.trim() || newTitleEn.trim(),
-        description_en: `Verified architectural ${newType} in ${newCity} listed via DARYX Pro Workspace.`,
-        description_ar: `وحدة معمارية موثقة في ${cityArMap[newCity] || newCity} مدرجة عبر داريكس برو.`,
-        city: newCity,
-        city_ar: cityArMap[newCity] || newCity,
-        price_egp: Number(newPrice) || 12000000,
-        area_sqm: Number(newArea) || 200,
-        bedrooms: Number(newBeds) || 3,
-        bathrooms: Math.max(2, Number(newBeds) - 1),
-        property_type: newType,
-        listing_type: newMode,
-        status: "published",
-        listing_source: sourceMap[profile.supplier_role || "broker_agent"],
-        verification_level: "availability_recently_confirmed",
-        delivery_status: "ready",
-        lat: 30.015,
-        lng: 31.49,
-        broker_id: profile.id,
-      })
-      .select("*")
-      .single();
-
-    if (!error && data) {
-      await supabase.from("property_media").insert({
-        property_id: data.id,
-        public_url:
-          "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
-        is_primary: true,
-        sort_order: 0,
-      });
-      setProperties((prev) => [data as unknown as PropertyWithRelations, ...prev]);
-      setShowAddModal(false);
-      setNewTitleEn("");
-      setNewTitleAr("");
-      notify("New listing published live to DARYX Storefront & Mobile!");
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !profile) return;
+    setUploadingAvatar(true);
+    const ext = file.name.split(".").pop() || "jpg";
+    const filePath = `avatars/${profile.id}/${Date.now()}.${ext}`;
+    const { error } = await supabase.storage
+      .from("property-media")
+      .upload(filePath, file, { upsert: true });
+    if (!error) {
+      const { data: pub } = supabase.storage
+        .from("property-media")
+        .getPublicUrl(filePath);
+      setEditAvatar(pub.publicUrl);
+      notify("Avatar uploaded — click Save Profile to apply.");
     } else {
-      notify(error?.message || "Failed to publish listing");
+      notify(error.message);
     }
-    setCreatingListing(false);
+    setUploadingAvatar(false);
   };
 
-  const handleMoveLead = async (
-    leadId: string,
-    stage: LeadWithRelations["stage"]
-  ) => {
-    setLeads((prev) =>
-      prev.map((l) => (l.id === leadId ? { ...l, stage } : l))
-    );
-    await supabase.from("leads").update({ stage }).eq("id", leadId);
-    notify("Lead stage updated in Supabase.");
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile) return;
+    const { error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: editFullName.trim(),
+        full_name_ar: editFullNameAr.trim() || null,
+        agency_name: editAgency.trim() || null,
+        agency_name_ar: editAgencyAr.trim() || null,
+        phone: editPhone.trim() || null,
+        whatsapp: editWhatsapp.trim() || null,
+        avatar_url: editAvatar.trim() || null,
+        bio: editBio.trim() || null,
+        years_experience: Number(editYearsExp) || 5,
+      })
+      .eq("id", profile.id);
+
+    if (!error) {
+      setProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              full_name: editFullName.trim(),
+              full_name_ar: editFullNameAr.trim(),
+              agency_name: editAgency.trim(),
+              agency_name_ar: editAgencyAr.trim(),
+              phone: editPhone.trim(),
+              whatsapp: editWhatsapp.trim(),
+              avatar_url: editAvatar.trim(),
+              bio: editBio.trim(),
+              years_experience: Number(editYearsExp) || 5,
+            }
+          : prev
+      );
+      notify("Profile saved to Supabase.");
+    } else {
+      notify(error.message);
+    }
   };
 
-  const handleUpdateAppointmentStatus = async (
-    apptId: string,
-    status: "confirmed" | "completed" | "cancelled"
-  ) => {
-    setAppointments((prev) =>
-      prev.map((a) => (a.id === apptId ? { ...a, status } : a))
-    );
-    await supabase.from("appointments").update({ status }).eq("id", apptId);
-    notify(`Viewing marked as ${status.toUpperCase()}.`);
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) return;
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) notify(error.message);
+    else {
+      setNewPassword("");
+      notify("Password updated securely.");
+    }
+  };
+
+  const handleExportLeadsCsv = () => {
+    const header = "Name,Phone,Email,Stage,Source,Inquiry\n";
+    const rows = leads
+      .map(
+        (l) =>
+          `"${l.name}","${l.phone}","${l.email || ""}","${l.stage}","${l.source}","${l.inquiry_type}"`
+      )
+      .join("\n");
+    const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `daryx-leads-${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    notify("Leads exported to CSV.");
   };
 
   const handleSendMessage = async (e: React.FormEvent) => {
@@ -447,8 +531,28 @@ export function ProWorkspacePortal({
     if (!error && data) {
       setMessages((prev) => [data as MessageItem, ...prev]);
       setReplyBody("");
-      notify("Message sent and synced to customer inbox.");
+      notify("Message sent.");
     }
+  };
+
+  const handleSubmitVerificationUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile) return;
+    await supabase.from("supplier_applications").insert({
+      reference_code: `DRX-VER-${Date.now().toString().slice(-5)}`,
+      user_id: profile.user_id || null,
+      applicant_category: profile.supplier_role || "broker_agent",
+      full_name: profile.full_name,
+      email: profile.email,
+      phone: profile.phone || "+201000000000",
+      organization_name: profile.agency_name,
+      license_or_deed_ref: licenseRef.trim(),
+      evidence_summary:
+        verificationNote.trim() || "Updated license / verification dossier submitted from /pro.",
+      status: "under_review",
+    });
+    setVerificationNote("");
+    notify("Updated verification documents submitted to DARYX Operations.");
   };
 
   const handleGenerateAiDraft = () => {
@@ -456,7 +560,7 @@ export function ProWorkspacePortal({
     if (!target) return;
     setHumanApproved(false);
     setAiDraft(
-      `Architectural ${target.property_type.replace(/_/g, " ")} in ${target.city} spanning ${target.area_sqm} m² with ${target.bedrooms} bedrooms. Offered at ${target.price_egp.toLocaleString()} EGP with verified source provenance and flexible viewing availability via DARYX.`
+      `Architectural ${target.property_type.replace(/_/g, " ")} in ${target.city} spanning ${target.area_sqm} m² with ${target.bedrooms} bedrooms. Offered at ${target.price_egp.toLocaleString()} EGP with verified source provenance via DARYX.`
     );
   };
 
@@ -466,31 +570,7 @@ export function ProWorkspacePortal({
       .from("properties")
       .update({ description_en: aiDraft.trim() })
       .eq("id", selectedPropId);
-    notify("Human-approved marketing copy saved to live property listing.");
-  };
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!profile) return;
-    await supabase
-      .from("profiles")
-      .update({
-        full_name: editFullName.trim(),
-        phone: editPhone.trim() || null,
-        agency_name: editAgency.trim() || null,
-      })
-      .eq("id", profile.id);
-    setProfile((prev) =>
-      prev
-        ? {
-            ...prev,
-            full_name: editFullName.trim(),
-            phone: editPhone.trim(),
-            agency_name: editAgency.trim(),
-          }
-        : prev
-    );
-    notify("Workspace profile updated in Supabase.");
+    notify("Human-approved marketing copy published to listing.");
   };
 
   const getTabIcon = (tab: string) => {
@@ -537,10 +617,10 @@ export function ProWorkspacePortal({
             </div>
             <p className="text-xs text-[#0C1014] leading-relaxed">
               {rejectedReason === "customer_only"
-                ? `Signed in as ${profile?.email} (Customer Account). Customer-only accounts cannot enter the DARYX Professional Workspace. Apply to become an approved supplier first.`
+                ? `Signed in as ${profile?.email}. Customer-only accounts cannot enter the DARYX Professional Workspace.`
                 : rejectedReason === "pending_approval"
-                ? `Signed in as ${profile?.email}. Your supplier application status is currently "${profile?.approval_status}". Professional workspace access unlocks only after DARYX Operations approves your verification.`
-                : "Operations staff accounts use the dedicated restricted /ops Internal Operations Console."}
+                ? `Signed in as ${profile?.email}. Status: "${profile?.approval_status}". Access unlocks after Ops approval.`
+                : "Operations staff accounts use the dedicated /ops Internal Operations Console."}
             </p>
           </div>
           <div className="flex flex-wrap gap-3 text-xs font-bold">
@@ -551,17 +631,11 @@ export function ProWorkspacePortal({
             >
               Sign Out & Switch Account
             </button>
-            <Link
-              href="/en/apply-to-supply"
-              className="px-4 py-2.5 rounded-xl bg-daryx-teal-gradient text-white"
-            >
-              Apply to Supply / Check Status
+            <Link href="/en/apply-to-supply" className="px-4 py-2.5 rounded-xl bg-daryx-teal-gradient text-white">
+              Apply to Supply
             </Link>
-            <Link
-              href="/en/account"
-              className="px-4 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-[#0C1014]"
-            >
-              Return to Customer Account
+            <Link href="/en/account" className="px-4 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]">
+              Customer Account
             </Link>
           </div>
         </div>
@@ -573,27 +647,19 @@ export function ProWorkspacePortal({
     return (
       <div className="min-h-screen bg-daryx-hero text-white flex items-center justify-center p-4">
         <div className="max-w-lg w-full bg-white text-[#0C1014] rounded-3xl border border-white/20 p-8 space-y-6 shadow-2xl">
-          <div className="space-y-2">
-            <DaryxLogo variant="light" size="sm" />
-            <div className="pt-2">
-              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#054C4B]">
-                RESTRICTED SUPPLIER ENTRY · PRO.DARYX
-              </p>
-              <h1 className="text-2xl font-extrabold text-[#0C1014] mt-1">
-                Professional Workspace Sign In
-              </h1>
-              <p className="text-xs text-[#626A68] mt-1">
-                Authorized access for approved Owners, Representatives, Brokers,
-                Agencies, Developers, and Property Managers.
-              </p>
-            </div>
+          <DaryxLogo variant="light" size="sm" />
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#054C4B]">
+              RESTRICTED SUPPLIER ENTRY · PRO.DARYX
+            </p>
+            <h1 className="text-2xl font-extrabold text-[#0C1014] mt-1">
+              Professional Workspace Sign In
+            </h1>
           </div>
 
           <form onSubmit={handleSignIn} className="space-y-4 text-sm">
             <div>
-              <label className="block text-xs font-bold mb-1">
-                Approved Professional Email
-              </label>
+              <label className="block text-xs font-bold mb-1">Approved Professional Email</label>
               <input
                 type="email"
                 required
@@ -612,13 +678,11 @@ export function ProWorkspacePortal({
                 className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
               />
             </div>
-
             {authError && (
               <div className="p-3 rounded-xl bg-[#B43A36]/10 text-[#B43A36] text-xs font-semibold">
                 {authError}
               </div>
             )}
-
             <button
               type="submit"
               className="w-full py-3 rounded-xl bg-daryx-teal-gradient text-white font-bold inline-flex items-center justify-center gap-2 shadow-md cursor-pointer"
@@ -629,9 +693,7 @@ export function ProWorkspacePortal({
           </form>
 
           <div className="pt-4 border-t border-[#DDD9CF] space-y-2 text-xs">
-            <div className="font-bold text-[#0C1014]">
-              Seeded Test Accounts (Password: <code>Daryx@2026</code>):
-            </div>
+            <div className="font-bold">Seeded Test Accounts (Password: <code>Daryx@2026</code>):</div>
             <div className="flex flex-wrap gap-1.5">
               {[
                 { label: "Broker", email: "broker@daryx.eg" },
@@ -650,7 +712,7 @@ export function ProWorkspacePortal({
                     setEmail(acct.email);
                     setPassword("Daryx@2026");
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-[#F1EEE6] hover:bg-[#DDD9CF] text-[#0C1014] font-semibold cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-[#F1EEE6] hover:bg-[#DDD9CF] font-semibold cursor-pointer"
                 >
                   {acct.label}
                 </button>
@@ -667,146 +729,150 @@ export function ProWorkspacePortal({
   const closedLeads = leads.filter((l) => l.stage === "closed").length;
   const totalPortfolioValue = properties.reduce((s, p) => s + Number(p.price_egp || 0), 0);
 
+  // Resolve target tabs for clickable Overview KPI cards
+  const listingsTabName =
+    roleConfig.tabs.find((t) => t.includes("Listing") || t.includes("Propert") || t.includes("Unit")) ||
+    roleConfig.tabs[1];
+  const leadsTabName =
+    roleConfig.tabs.find((t) => t.includes("Lead") || t.includes("Enquir")) || roleConfig.tabs[2];
+  const calendarTabName =
+    roleConfig.tabs.find((t) => t.includes("Calendar") || t.includes("Appointment")) || "Calendar";
+  const verificationTabName =
+    roleConfig.tabs.find((t) => t.includes("Verification") || t.includes("Doc") || t.includes("Media")) ||
+    "Verification";
+
+  // Context-aware single primary CTA in header (no duplicate buttons!)
+  const isLeadsTab = activeTab.includes("Lead") || activeTab.includes("Enquir");
+  const isCalendarTab = activeTab === "Calendar" || activeTab === "Appointments";
+  const isContactsTab =
+    activeTab.includes("Contact") || activeTab.includes("Team") || activeTab.includes("Agent");
+
+  const primaryCtaLabel = isLeadsTab
+    ? "Add Lead"
+    : isCalendarTab
+    ? "Schedule Viewing"
+    : isContactsTab
+    ? "Add Contact"
+    : "Add Listing / Unit";
+
+  const handlePrimaryCta = () => {
+    if (isLeadsTab || isContactsTab) {
+      setEditingLead(null);
+      setLeadModalOpen(true);
+    } else if (isCalendarTab) {
+      setEditingViewing(null);
+      setViewingModalOpen(true);
+    } else {
+      setEditingListing(null);
+      setListingModalOpen(true);
+    }
+  };
+
+  const getCoverThumb = (p: PropertyWithRelations) =>
+    p.media?.find((m) => m.is_cover)?.public_url ||
+    p.media?.[0]?.public_url ||
+    "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=400&q=80";
+
   return (
     <div className="min-h-screen bg-[#F7F4EC] text-[#0C1014] flex flex-col lg:flex-row">
-      {/* Add Listing Live Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-[#0C1014]/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#DDD9CF] max-w-lg w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-[#0C1014]">
-                Publish New Listing / Unit
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(false)}
-                className="p-1.5 rounded-lg hover:bg-[#F1EEE6] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateListing} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold mb-1">English Title *</label>
-                <input
-                  type="text"
-                  required
-                  value={newTitleEn}
-                  onChange={(e) => setNewTitleEn(e.target.value)}
-                  placeholder="e.g. Modern Courtyard Villa — New Cairo"
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
-                />
-              </div>
-              <div>
-                <label className="block font-bold mb-1">Arabic Title</label>
-                <input
-                  type="text"
-                  value={newTitleAr}
-                  onChange={(e) => setNewTitleAr(e.target.value)}
-                  placeholder="مثال: فيلا حديثة — القاهرة الجديدة"
-                  className="w-full px-3 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold mb-1">City</label>
-                  <select
-                    value={newCity}
-                    onChange={(e) => setNewCity(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
-                  >
-                    <option value="New Cairo">New Cairo</option>
-                    <option value="Sheikh Zayed">Sheikh Zayed</option>
-                    <option value="North Coast">North Coast</option>
-                    <option value="New Administrative Capital">New Administrative Capital</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold mb-1">Purpose & Type</label>
-                  <div className="flex gap-1.5">
-                    <select
-                      value={newMode}
-                      onChange={(e) => setNewMode(e.target.value as "sale" | "rent")}
-                      className="w-1/2 px-2 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
-                    >
-                      <option value="sale">Sale</option>
-                      <option value="rent">Rent</option>
-                    </select>
-                    <select
-                      value={newType}
-                      onChange={(e) =>
-                        setNewType(e.target.value as "villa" | "apartment" | "penthouse" | "chalet")
-                      }
-                      className="w-1/2 px-2 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
-                    >
-                      <option value="villa">Villa</option>
-                      <option value="apartment">Apartment</option>
-                      <option value="penthouse">Penthouse</option>
-                      <option value="chalet">Chalet</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold mb-1">Price (EGP)</label>
-                  <input
-                    type="number"
-                    required
-                    value={newPrice}
-                    onChange={(e) => setNewPrice(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold mb-1">Area (m²)</label>
-                  <input
-                    type="number"
-                    required
-                    value={newArea}
-                    onChange={(e) => setNewArea(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold mb-1">Bedrooms</label>
-                  <input
-                    type="number"
-                    required
-                    value={newBeds}
-                    onChange={(e) => setNewBeds(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={creatingListing}
-                className="w-full py-3 rounded-xl bg-daryx-teal-gradient text-white font-bold shadow-md cursor-pointer disabled:opacity-60"
-              >
-                {creatingListing ? "Publishing..." : "Publish Live to DARYX"}
-              </button>
-            </form>
-          </div>
-        </div>
+      {/* MODALS */}
+      {listingModalOpen && (
+        <ListingEditorModal
+          listing={editingListing}
+          brokerId={profile.id}
+          supplierRole={roleKey}
+          onClose={() => setListingModalOpen(false)}
+          onSaved={(saved, isNew) => {
+            setProperties((prev) =>
+              isNew ? [saved, ...prev] : prev.map((p) => (p.id === saved.id ? saved : p))
+            );
+            notify(isNew ? "New listing published live!" : "Listing & photos updated!");
+          }}
+          onDeleted={(id) => {
+            setProperties((prev) => prev.filter((p) => p.id !== id));
+            notify("Listing deleted from Supabase.");
+          }}
+        />
       )}
 
-      {/* Dark Gradient Sidebar */}
+      {leadModalOpen && (
+        <LeadEditorModal
+          lead={editingLead}
+          brokerId={profile.id}
+          properties={properties}
+          onClose={() => setLeadModalOpen(false)}
+          onSaved={(saved, isNew) => {
+            setLeads((prev) =>
+              isNew ? [saved, ...prev] : prev.map((l) => (l.id === saved.id ? saved : l))
+            );
+            notify(isNew ? "New lead added to CRM." : "Lead details updated.");
+          }}
+          onDeleted={(id) => {
+            setLeads((prev) => prev.filter((l) => l.id !== id));
+            notify("Lead removed.");
+          }}
+        />
+      )}
+
+      {viewingModalOpen && (
+        <ViewingEditorModal
+          appointment={editingViewing}
+          supplierId={profile.id}
+          properties={properties}
+          onClose={() => setViewingModalOpen(false)}
+          onSaved={(saved, isNew) => {
+            setAppointments((prev) =>
+              isNew ? [saved, ...prev] : prev.map((a) => (a.id === saved.id ? saved : a))
+            );
+            notify(isNew ? "Viewing scheduled." : "Viewing updated.");
+          }}
+          onDeleted={(id) => {
+            setAppointments((prev) => prev.filter((a) => a.id !== id));
+            notify("Viewing deleted.");
+          }}
+        />
+      )}
+
+      {checkoutPlan && (
+        <CheckoutGatewayModal
+          plan={checkoutPlan}
+          onClose={() => setCheckoutPlan(null)}
+          onPaid={(receipt) => {
+            setActivePlanId(receipt.planId);
+            setInvoices((prev) => [receipt, ...prev]);
+            notify(`Payment approved (${receipt.txId}) — ${receipt.planName} is now active!`);
+          }}
+        />
+      )}
+
+      {/* SIDEBAR */}
       <aside className="w-full lg:w-64 bg-daryx-dark-gradient text-[#F7F4EC] p-5 flex flex-col justify-between shrink-0">
         <div className="space-y-6">
           <DaryxLogo variant="dark" size="sm" />
 
-          <div className="p-3.5 rounded-2xl glass-dark space-y-1">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
-              {roleConfig.title}
+          <button
+            type="button"
+            onClick={() => {
+              const profTab = roleConfig.tabs.find((t) => t.includes("Profile"));
+              if (profTab) setActiveTab(profTab);
+            }}
+            className="w-full text-start p-3.5 rounded-2xl glass-dark hover:bg-white/10 transition-colors flex items-center gap-3 cursor-pointer"
+          >
+            <div className="w-9 h-9 rounded-full bg-[#054C4B] overflow-hidden flex items-center justify-center shrink-0 border border-white/20">
+              {profile.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={profile.avatar_url} alt={profile.full_name} className="w-full h-full object-cover" />
+              ) : (
+                <User className="w-4 h-4 text-emerald-300" />
+              )}
             </div>
-            <div className="text-xs font-bold text-white truncate">
-              {profile.full_name}
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 truncate">
+                {roleConfig.title}
+              </div>
+              <div className="text-xs font-bold text-white truncate">{profile.full_name}</div>
             </div>
-            <div className="text-[11px] text-white/65 truncate">
-              {profile.agency_name || profile.email}
-            </div>
-          </div>
+          </button>
 
           <nav className="space-y-1 text-xs font-semibold">
             {roleConfig.tabs.map((tab) => {
@@ -841,16 +907,14 @@ export function ProWorkspacePortal({
         </button>
       </aside>
 
-      {/* Main Productivity Workspace */}
+      {/* MAIN WORKSPACE */}
       <main className="flex-1 p-6 lg:p-8 space-y-6 overflow-y-auto">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#DDD9CF]">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#054C4B]">
               {roleConfig.title} · APPROVED SUPPLIER
             </p>
-            <h1 className="text-2xl font-extrabold text-[#0C1014] mt-0.5">
-              {activeTab}
-            </h1>
+            <h1 className="text-2xl font-extrabold text-[#0C1014] mt-0.5">{activeTab}</h1>
           </div>
           <div className="flex items-center gap-2.5">
             {toast && (
@@ -860,86 +924,281 @@ export function ProWorkspacePortal({
             )}
             <button
               type="button"
-              onClick={() => setShowAddModal(true)}
+              onClick={handlePrimaryCta}
               className="px-4 py-2.5 rounded-xl bg-daryx-teal-gradient text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-md cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Add Listing / Unit</span>
+              <span>{primaryCtaLabel}</span>
             </button>
           </div>
         </div>
 
-        {/* Live KPI Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-5 rounded-2xl bg-white border border-[#DDD9CF] shadow-xs">
-            <div className="text-xs font-semibold text-[#626A68]">Active Inventory</div>
-            <div className="text-2xl font-extrabold text-[#0C1014] mt-1 tabular-nums">
-              {properties.length} Units
-            </div>
-          </div>
-          <div className="p-5 rounded-2xl bg-white border border-[#DDD9CF] shadow-xs">
-            <div className="text-xs font-semibold text-[#626A68]">Active Leads & Enquiries</div>
-            <div className="text-2xl font-extrabold text-[#054C4B] mt-1 tabular-nums">
-              {leads.length}
-            </div>
-          </div>
-          <div className="p-5 rounded-2xl bg-white border border-[#DDD9CF] shadow-xs">
-            <div className="text-xs font-semibold text-[#626A68]">Scheduled Viewings</div>
-            <div className="text-2xl font-extrabold text-[#0C1014] mt-1 tabular-nums">
-              {appointments.length}
-            </div>
-          </div>
-          <div className="p-5 rounded-2xl bg-white border border-[#DDD9CF] shadow-xs">
-            <div className="text-xs font-semibold text-[#626A68]">Verification Standing</div>
-            <div className="text-sm font-extrabold text-[#247A55] mt-2 inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Approved · {roleKey.replace(/_/g, " ")}</span>
-            </div>
-          </div>
-        </div>
+        {/* ==================== OVERVIEW TAB (CLICKABLE KPI CARDS + LIVE SUMMARY) ==================== */}
+        {activeTab === "Overview" && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <button
+                type="button"
+                onClick={() => setActiveTab(listingsTabName)}
+                className="group text-start p-5 rounded-2xl bg-white border border-[#DDD9CF] hover:border-[#054C4B] hover:shadow-md transition-all cursor-pointer"
+              >
+                <div className="flex items-center justify-between text-xs font-semibold text-[#626A68]">
+                  <span>Active Inventory</span>
+                  <ArrowUpRight className="w-4 h-4 text-[#054C4B] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                </div>
+                <div className="text-2xl font-extrabold text-[#0C1014] mt-1 tabular-nums">
+                  {properties.length} Units
+                </div>
+                <div className="text-[11px] text-[#054C4B] font-semibold mt-1">
+                  Manage & edit listings →
+                </div>
+              </button>
 
-        {/* LEADS / ENQUIRIES / OVERVIEW */}
-        {(activeTab === "Overview" ||
-          activeTab.includes("Lead") ||
-          activeTab.includes("Enquir")) && (
+              <button
+                type="button"
+                onClick={() => setActiveTab(leadsTabName)}
+                className="group text-start p-5 rounded-2xl bg-white border border-[#DDD9CF] hover:border-[#054C4B] hover:shadow-md transition-all cursor-pointer"
+              >
+                <div className="flex items-center justify-between text-xs font-semibold text-[#626A68]">
+                  <span>Active Leads & Enquiries</span>
+                  <ArrowUpRight className="w-4 h-4 text-[#054C4B] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                </div>
+                <div className="text-2xl font-extrabold text-[#054C4B] mt-1 tabular-nums">
+                  {leads.length}
+                </div>
+                <div className="text-[11px] text-[#054C4B] font-semibold mt-1">
+                  Open lead pipeline →
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab(calendarTabName)}
+                className="group text-start p-5 rounded-2xl bg-white border border-[#DDD9CF] hover:border-[#054C4B] hover:shadow-md transition-all cursor-pointer"
+              >
+                <div className="flex items-center justify-between text-xs font-semibold text-[#626A68]">
+                  <span>Scheduled Viewings</span>
+                  <ArrowUpRight className="w-4 h-4 text-[#054C4B] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                </div>
+                <div className="text-2xl font-extrabold text-[#0C1014] mt-1 tabular-nums">
+                  {appointments.length}
+                </div>
+                <div className="text-[11px] text-[#054C4B] font-semibold mt-1">
+                  Open calendar & viewings →
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab(verificationTabName)}
+                className="group text-start p-5 rounded-2xl bg-white border border-[#DDD9CF] hover:border-[#054C4B] hover:shadow-md transition-all cursor-pointer"
+              >
+                <div className="flex items-center justify-between text-xs font-semibold text-[#626A68]">
+                  <span>Verification Standing</span>
+                  <ArrowUpRight className="w-4 h-4 text-[#247A55]" />
+                </div>
+                <div className="text-sm font-extrabold text-[#247A55] mt-2 inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Approved · {roleKey.replace(/_/g, " ")}</span>
+                </div>
+                <div className="text-[11px] text-[#626A68] font-semibold mt-1">
+                  View compliance & docs →
+                </div>
+              </button>
+            </div>
+
+            {/* Quick Clickable Recent Listings Preview with Thumbnails */}
+            <div className="bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#DDD9CF] flex items-center justify-between">
+                <span className="font-extrabold text-sm">Recent Listings (Click any unit to edit & manage photos)</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab(listingsTabName)}
+                  className="text-xs font-bold text-[#054C4B] hover:underline cursor-pointer"
+                >
+                  View all ({properties.length}) →
+                </button>
+              </div>
+              <div className="divide-y divide-[#DDD9CF]">
+                {properties.slice(0, 4).map((p) => (
+                  <div
+                    key={p.id}
+                    onClick={() => {
+                      setEditingListing(p);
+                      setListingModalOpen(true);
+                    }}
+                    className="p-4 hover:bg-[#F7F4EC] transition-colors flex items-center justify-between gap-4 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-16 h-12 rounded-xl overflow-hidden bg-[#F1EEE6] border border-[#DDD9CF] shrink-0">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={getCoverThumb(p)}
+                          alt={p.title_en}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-sm text-[#0C1014] truncate">{p.title_en}</div>
+                        <div className="text-xs text-[#626A68] tabular-nums">
+                          {p.city} · {p.price_egp.toLocaleString()} EGP · {p.media?.length || 1} photos
+                        </div>
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-[#F1EEE6] text-[#054C4B] text-[11px] font-bold inline-flex items-center gap-1 shrink-0">
+                      <Edit3 className="w-3 h-3" />
+                      <span>Edit</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Quick Clickable Recent Leads */}
+            <div className="bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#DDD9CF] flex items-center justify-between">
+                <span className="font-extrabold text-sm">Recent Leads (Click any row to edit)</span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab(leadsTabName)}
+                  className="text-xs font-bold text-[#054C4B] hover:underline cursor-pointer"
+                >
+                  Open full CRM →
+                </button>
+              </div>
+              <div className="divide-y divide-[#DDD9CF]">
+                {leads.slice(0, 4).map((l) => (
+                  <div
+                    key={l.id}
+                    onClick={() => {
+                      setEditingLead(l);
+                      setLeadModalOpen(true);
+                    }}
+                    className="p-4 hover:bg-[#F7F4EC] transition-colors flex items-center justify-between gap-3 text-xs cursor-pointer"
+                  >
+                    <div>
+                      <div className="font-bold text-sm text-[#0C1014]">{l.name}</div>
+                      <div className="text-[#626A68]">{l.phone} · {l.inquiry_type}</div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full bg-[#054C4B] text-white font-bold uppercase text-[10px]">
+                      {l.stage.replace(/_/g, " ")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== INVENTORY / LISTINGS TAB (THUMBNAILS + CLICK TO EDIT) ==================== */}
+        {(activeTab.includes("Listing") ||
+          activeTab.includes("Propert") ||
+          activeTab.includes("Unit")) && (
           <div className="bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden shadow-xs">
             <div className="px-5 py-4 border-b border-[#DDD9CF] font-extrabold text-sm text-[#0C1014]">
-              Active Lead Pipeline & Enquiries
+              Your Inventory — Click any property to edit details, pricing, and photos
+            </div>
+            <div className="divide-y divide-[#DDD9CF]">
+              {properties.map((p) => (
+                <div
+                  key={p.id}
+                  onClick={() => {
+                    setEditingListing(p);
+                    setListingModalOpen(true);
+                  }}
+                  className="p-4 hover:bg-[#F7F4EC]/80 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer"
+                >
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="relative w-24 h-18 rounded-xl overflow-hidden bg-[#F1EEE6] border border-[#DDD9CF] shrink-0">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getCoverThumb(p)}
+                        alt={p.title_en}
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute bottom-1 end-1 px-1.5 py-0.5 rounded bg-black/75 text-white text-[10px] font-bold inline-flex items-center gap-0.5">
+                        <Camera className="w-2.5 h-2.5" />
+                        {p.media?.length || 1}
+                      </span>
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <div className="font-extrabold text-sm text-[#0C1014] truncate">
+                        {p.title_en}
+                      </div>
+                      <div className="text-xs text-[#626A68] tabular-nums">
+                        {p.city} · <strong className="text-[#054C4B]">{p.price_egp.toLocaleString()} EGP</strong> · {p.area_sqm} m² · {p.bedrooms} Beds
+                      </div>
+                      <div className="flex items-center gap-2 text-[10px] font-bold uppercase">
+                        <span className="px-2 py-0.5 rounded bg-[#0C1014] text-white">{p.status}</span>
+                        <span className="px-2 py-0.5 rounded bg-[#F1EEE6] text-[#054C4B]">{p.listing_type}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => handleReconfirm(e, p.id)}
+                      className="px-3 py-1.5 rounded-xl bg-[#F7F4EC] hover:bg-[#054C4B] hover:text-white border border-[#DDD9CF] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                      <span>Reconfirm</span>
+                    </button>
+                    <span className="px-3 py-1.5 rounded-xl bg-daryx-teal-gradient text-white text-xs font-bold inline-flex items-center gap-1">
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Edit & Photos</span>
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ==================== LEADS / ENQUIRIES TAB (FULL CLICK-TO-EDIT CRM) ==================== */}
+        {isLeadsTab && (
+          <div className="bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden shadow-xs">
+            <div className="px-5 py-4 border-b border-[#DDD9CF] font-extrabold text-sm text-[#0C1014]">
+              Active Lead Pipeline — Click any lead row to edit details or delete
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-start text-sm">
                 <thead className="bg-[#F1EEE6] text-xs uppercase text-[#626A68]">
                   <tr>
                     <th className="py-3 px-4 text-start">Customer</th>
-                    <th className="py-3 px-4 text-start">Phone</th>
-                    <th className="py-3 px-4 text-start">Source</th>
+                    <th className="py-3 px-4 text-start">Phone & Email</th>
+                    <th className="py-3 px-4 text-start">Inquiry</th>
                     <th className="py-3 px-4 text-start">Stage</th>
+                    <th className="py-3 px-4 text-start">Edit</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#DDD9CF]">
                   {leads.map((l) => (
-                    <tr key={l.id} className="hover:bg-[#F7F4EC]/50">
-                      <td className="py-3 px-4 font-bold text-[#0C1014]">{l.name}</td>
-                      <td className="py-3 px-4 text-[#054C4B] font-semibold">{l.phone}</td>
-                      <td className="py-3 px-4 text-xs uppercase font-bold text-[#626A68]">
-                        {l.source}
+                    <tr
+                      key={l.id}
+                      onClick={() => {
+                        setEditingLead(l);
+                        setLeadModalOpen(true);
+                      }}
+                      className="hover:bg-[#F7F4EC] cursor-pointer transition-colors"
+                    >
+                      <td className="py-3.5 px-4 font-bold text-[#0C1014]">{l.name}</td>
+                      <td className="py-3.5 px-4 text-xs">
+                        <div className="text-[#054C4B] font-bold">{l.phone}</div>
+                        <div className="text-[#626A68]">{l.email || "—"}</div>
                       </td>
-                      <td className="py-3 px-4">
-                        <select
-                          value={l.stage}
-                          onChange={(e) =>
-                            handleMoveLead(
-                              l.id,
-                              e.target.value as LeadWithRelations["stage"]
-                            )
-                          }
-                          className="px-2.5 py-1 rounded-lg bg-[#F7F4EC] border border-[#DDD9CF] text-xs font-bold"
-                        >
-                          <option value="new">New</option>
-                          <option value="contacted">Contacted</option>
-                          <option value="viewing_scheduled">Viewing Scheduled</option>
-                          <option value="closed">Won / Closed</option>
-                        </select>
+                      <td className="py-3.5 px-4 text-xs uppercase font-bold text-[#626A68]">
+                        {l.inquiry_type} · {l.source}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="px-2.5 py-1 rounded-full bg-[#0C1014] text-white text-[10px] font-bold uppercase">
+                          {l.stage.replace(/_/g, " ")}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#054C4B]">
+                          <Edit3 className="w-3.5 h-3.5" />
+                          Edit
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -949,127 +1208,101 @@ export function ProWorkspacePortal({
           </div>
         )}
 
-        {/* INVENTORY / LISTINGS / PROPERTIES */}
-        {(activeTab.includes("Listing") ||
-          activeTab.includes("Propert") ||
-          activeTab.includes("Unit")) && (
-          <div className="bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden shadow-xs">
-            <div className="px-5 py-4 border-b border-[#DDD9CF] flex items-center justify-between">
-              <span className="font-extrabold text-sm text-[#0C1014]">
-                Inventory & Freshness Reconfirmation
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowAddModal(true)}
-                className="text-xs font-bold text-[#054C4B] hover:underline cursor-pointer"
-              >
-                + Publish New Unit
-              </button>
+        {/* ==================== CALENDAR / APPOINTMENTS TAB (CLICK TO EDIT + SCHEDULE NEW) ==================== */}
+        {isCalendarTab && (
+          <div className="bg-white rounded-2xl border border-[#DDD9CF] p-5 space-y-3 shadow-xs">
+            <div className="font-extrabold text-sm text-[#0C1014]">
+              Scheduled Viewings — Click any appointment to edit date, client, or status
             </div>
-            <div className="divide-y divide-[#DDD9CF]">
-              {properties.map((p) => (
+            {appointments.length === 0 ? (
+              <p className="text-xs text-[#626A68]">
+                No viewings scheduled yet. Click &ldquo;Schedule Viewing&rdquo; above to create one.
+              </p>
+            ) : (
+              appointments.map((a) => (
                 <div
-                  key={p.id}
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm"
+                  key={a.id}
+                  onClick={() => {
+                    setEditingViewing(a);
+                    setViewingModalOpen(true);
+                  }}
+                  className="p-4 rounded-xl bg-[#F7F4EC] hover:border-[#054C4B] border border-[#DDD9CF] flex flex-wrap items-center justify-between gap-3 text-xs cursor-pointer transition-colors"
                 >
                   <div>
-                    <div className="font-bold text-[#0C1014]">{p.title_en}</div>
-                    <div className="text-xs text-[#626A68] tabular-nums">
-                      {p.city} · {p.price_egp.toLocaleString()} EGP · Status:{" "}
-                      <strong>{p.status}</strong>
+                    <div className="font-bold text-sm text-[#0C1014]">
+                      {a.customer_name} {a.customer_email ? `(${a.customer_email})` : ""}
+                    </div>
+                    <div className="text-[#626A68] tabular-nums">
+                      {a.location_note || "On-site Viewing"} · {new Date(a.scheduled_at).toLocaleString()}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleReconfirm(p.id)}
-                    className="px-3.5 py-1.5 rounded-xl bg-[#F7F4EC] hover:bg-[#054C4B] hover:text-white border border-[#DDD9CF] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer self-start"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Reconfirm Availability</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-full bg-[#0C1014] text-white font-bold uppercase text-[10px]">
+                      {a.status}
+                    </span>
+                    <span className="px-3 py-1 rounded-lg bg-daryx-teal-gradient text-white font-bold inline-flex items-center gap-1">
+                      <Edit3 className="w-3 h-3" />
+                      Edit
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* ==================== CONTACTS / TEAMS TAB (CLICK TO EDIT + ADD NEW) ==================== */}
+        {isContactsTab && (
+          <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4 shadow-xs">
+            <h2 className="font-extrabold text-base text-[#0C1014]">
+              {activeTab} — Click any contact to edit
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {leads.map((l) => (
+                <div
+                  key={l.id}
+                  onClick={() => {
+                    setEditingLead(l);
+                    setLeadModalOpen(true);
+                  }}
+                  className="p-4 rounded-xl bg-[#F7F4EC] hover:border-[#054C4B] border border-[#DDD9CF] flex items-center justify-between text-xs cursor-pointer transition-colors"
+                >
+                  <div>
+                    <div className="font-bold text-sm text-[#0C1014]">{l.name}</div>
+                    <div className="text-[#626A68]">{l.phone} · {l.email || "No email"}</div>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-lg bg-daryx-teal-gradient text-white font-bold inline-flex items-center gap-1">
+                    <Edit3 className="w-3 h-3" />
+                    Edit
+                  </span>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* PROJECTS */}
+        {/* ==================== PROJECTS TAB ==================== */}
         {activeTab === "Projects" && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {compounds.map((c) => (
-              <div
-                key={c.id}
-                className="p-5 rounded-2xl bg-white border border-[#DDD9CF] space-y-2 shadow-xs"
-              >
+              <div key={c.id} className="p-5 rounded-2xl bg-white border border-[#DDD9CF] space-y-2 shadow-xs">
                 <div className="font-extrabold text-base text-[#0C1014]">{c.name_en}</div>
                 <div className="text-xs text-[#626A68]">
                   {c.developer_en} · {c.city} · Delivery {c.delivery_year}
                 </div>
                 <div className="text-xs font-bold text-[#054C4B] tabular-nums">
-                  From {c.min_price_egp.toLocaleString()} EGP · {c.min_down_payment_pct}% /{" "}
-                  {c.max_installment_years}Y
+                  From {c.min_price_egp.toLocaleString()} EGP · {c.min_down_payment_pct}% / {c.max_installment_years}Y
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {/* CALENDAR / APPOINTMENTS */}
-        {(activeTab === "Calendar" || activeTab === "Appointments") && (
-          <div className="bg-white rounded-2xl border border-[#DDD9CF] p-5 space-y-3 shadow-xs">
-            <div className="font-extrabold text-sm text-[#0C1014]">
-              Scheduled Viewings & Follow-ups (Live Status Controls)
-            </div>
-            {appointments.map((a) => (
-              <div
-                key={a.id}
-                className="p-4 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] flex flex-wrap items-center justify-between gap-3 text-xs"
-              >
-                <div>
-                  <div className="font-bold text-sm text-[#0C1014]">
-                    {a.customer_name} {a.customer_email ? `(${a.customer_email})` : ""}
-                  </div>
-                  <div className="text-[#626A68] tabular-nums">
-                    {a.location_note || "On-site Viewing"} ·{" "}
-                    {new Date(a.scheduled_at).toLocaleString()}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-full bg-[#0C1014] text-white font-bold uppercase text-[10px]">
-                    {a.status}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateAppointmentStatus(a.id, "confirmed")}
-                    className="px-2.5 py-1 rounded-lg bg-[#247A55] text-white font-bold cursor-pointer"
-                  >
-                    Confirm
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateAppointmentStatus(a.id, "completed")}
-                    className="px-2.5 py-1 rounded-lg bg-[#054C4B] text-white font-bold cursor-pointer"
-                  >
-                    Complete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateAppointmentStatus(a.id, "cancelled")}
-                    className="px-2.5 py-1 rounded-lg bg-[#B43A36]/15 text-[#B43A36] font-bold cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* MESSAGES */}
+        {/* ==================== MESSAGES TAB ==================== */}
         {activeTab === "Messages" && (
           <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4 shadow-xs">
             <h2 className="font-extrabold text-base text-[#0C1014]">
-              Supplier Inbox (Synced with Customer Web & Mobile)
+              Direct Supplier Inbox (Live Sync with Web & Mobile)
             </h2>
             <form onSubmit={handleSendMessage} className="flex gap-2">
               <input
@@ -1085,71 +1318,32 @@ export function ProWorkspacePortal({
                 className="px-4 py-2.5 rounded-xl bg-daryx-teal-gradient text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Send Reply</span>
+                <span>Send</span>
               </button>
             </form>
             <div className="space-y-2.5 max-h-96 overflow-y-auto">
               {messages.map((m) => (
-                <div
-                  key={m.id}
-                  className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs space-y-1"
-                >
+                <div key={m.id} className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs space-y-1">
                   <div className="flex justify-between">
-                    <span className="font-bold text-[#054C4B]">
-                      {m.sender_name || "Client"} · {m.sender_role}
-                    </span>
-                    <span className="text-[10px] text-[#626A68]">
-                      {new Date(m.created_at).toLocaleString()}
-                    </span>
+                    <span className="font-bold text-[#054C4B]">{m.sender_name || "Client"} · {m.sender_role}</span>
+                    <span className="text-[10px] text-[#626A68]">{new Date(m.created_at).toLocaleString()}</span>
                   </div>
-                  <p className="text-[#0C1014]">{m.body}</p>
+                  <p>{m.body}</p>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* CONTACTS / TEAM / AGENTS */}
-        {(activeTab.includes("Contact") ||
-          activeTab.includes("Team") ||
-          activeTab.includes("Agent")) && (
-          <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-3 shadow-xs">
-            <h2 className="font-extrabold text-base text-[#0C1014]">
-              {activeTab} Directory
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {leads.map((l) => (
-                <div
-                  key={l.id}
-                  className="p-4 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] flex items-center justify-between text-xs"
-                >
-                  <div>
-                    <div className="font-bold text-sm text-[#0C1014]">{l.name}</div>
-                    <div className="text-[#626A68]">
-                      {l.phone} · {l.email || "No email"}
-                    </div>
-                  </div>
-                  <a
-                    href={`tel:${l.phone}`}
-                    className="px-3 py-1.5 rounded-lg bg-daryx-teal-gradient text-white font-bold"
-                  >
-                    Call
-                  </a>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* PERFORMANCE / ANALYTICS */}
+        {/* ==================== PERFORMANCE / ANALYTICS TAB ==================== */}
         {(activeTab.includes("Performance") || activeTab.includes("Analytics")) && (
           <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-5 shadow-xs">
             <h2 className="font-extrabold text-base text-[#0C1014]">
-              Live Portfolio & Conversion Analytics
+              Portfolio & Conversion Analytics
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="p-4 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]">
-                <div className="text-xs text-[#626A68]">Managed Portfolio Value</div>
+                <div className="text-xs text-[#626A68]">Total Portfolio Value</div>
                 <div className="text-xl font-extrabold text-[#054C4B] mt-1 tabular-nums">
                   {(totalPortfolioValue / 1_000_000).toFixed(1)}M EGP
                 </div>
@@ -1161,24 +1355,23 @@ export function ProWorkspacePortal({
                 </div>
               </div>
               <div className="p-4 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]">
-                <div className="text-xs text-[#626A68]">Avg. Price / Unit</div>
+                <div className="text-xs text-[#626A68]">Average Unit Asking</div>
                 <div className="text-xl font-extrabold text-[#0C1014] mt-1 tabular-nums">
                   {properties.length
                     ? Math.round(totalPortfolioValue / properties.length / 1_000_000)
-                    : 0}
-                  M EGP
+                    : 0}M EGP
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        {/* MARKETING / CAMPAIGNS (AI Copy with Mandatory Human Approval) */}
+        {/* ==================== MARKETING / CAMPAIGNS TAB ==================== */}
         {(activeTab.includes("Marketing") || activeTab.includes("Campaign")) && (
           <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4 shadow-xs">
             <div className="flex items-center gap-2 font-extrabold text-base text-[#0C1014]">
               <Sparkles className="w-5 h-5 text-[#054C4B]" />
-              <span>AI Assisted Listing Copy (Human-in-the-Loop Governance)</span>
+              <span>AI Assisted Listing Copy Studio (Human Approval Required)</span>
             </div>
             <div className="flex flex-wrap gap-3">
               <select
@@ -1214,9 +1407,7 @@ export function ProWorkspacePortal({
                     checked={humanApproved}
                     onChange={(e) => setHumanApproved(e.target.checked)}
                   />
-                  <span>
-                    I confirm this copy is factually accurate and approved for live publication.
-                  </span>
+                  <span>I verify this copy is accurate and approved for live publication.</span>
                 </label>
                 <button
                   type="button"
@@ -1224,87 +1415,192 @@ export function ProWorkspacePortal({
                   onClick={handlePublishAiDraft}
                   className="px-5 py-2.5 rounded-xl bg-[#247A55] text-white text-xs font-bold cursor-pointer disabled:opacity-40"
                 >
-                  Save Approved Copy to Listing
+                  Publish Copy to Listing
                 </button>
               </div>
             )}
           </div>
         )}
 
-        {/* VERIFICATION / DOCS / MEDIA */}
+        {/* ==================== VERIFICATION / DOCS TAB (FULL INTERACTIVE PAGE) ==================== */}
         {(activeTab.includes("Verification") ||
           activeTab.includes("Doc") ||
           activeTab.includes("Media")) && (
-          <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-3 shadow-xs">
-            <div className="flex items-center gap-2 font-extrabold text-[#247A55]">
-              <CheckCircle2 className="w-5 h-5" />
-              <span>Supplier Verification Active — {roleConfig.title}</span>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4">
+              <div className="flex items-center gap-2 font-extrabold text-[#247A55]">
+                <ShieldCheck className="w-5 h-5" />
+                <span>Verified Supplier Standing</span>
+              </div>
+              <div className="space-y-2.5 text-xs">
+                <div className="p-3 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] flex justify-between">
+                  <span className="text-[#626A68]">Account Status</span>
+                  <span className="font-extrabold text-[#247A55] uppercase">{profile.approval_status}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] flex justify-between">
+                  <span className="text-[#626A68]">Authorized Role</span>
+                  <span className="font-extrabold uppercase">{roleKey.replace(/_/g, " ")}</span>
+                </div>
+                <div className="p-3 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] flex justify-between">
+                  <span className="text-[#626A68]">Identity & KYC</span>
+                  <span className="font-extrabold text-[#247A55]">Verified ✓</span>
+                </div>
+              </div>
             </div>
-            <p className="text-xs text-[#626A68]">
-              Account <strong>{profile.email}</strong> holds verified status{" "}
-              <code>{profile.approval_status}</code> with role{" "}
-              <code>{roleKey}</code>. All published units carry explicit source provenance.
-            </p>
+
+            <form
+              onSubmit={handleSubmitVerificationUpdate}
+              className="lg:col-span-7 bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4 text-xs"
+            >
+              <h2 className="font-extrabold text-base text-[#0C1014]">
+                Submit Updated License, Deed, or Authorization Document
+              </h2>
+              <div>
+                <label className="block font-bold mb-1">License / Commercial Registry / Deed Reference</label>
+                <input
+                  type="text"
+                  required
+                  value={licenseRef}
+                  onChange={(e) => setLicenseRef(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Compliance Notes for Operations</label>
+                <textarea
+                  rows={3}
+                  value={verificationNote}
+                  onChange={(e) => setVerificationNote(e.target.value)}
+                  placeholder="Describe any newly mandated units, renewed brokerage license, or developer authorization..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-xl bg-daryx-teal-gradient text-white font-bold shadow-sm cursor-pointer"
+              >
+                Submit to DARYX Operations Queue
+              </button>
+            </form>
           </div>
         )}
 
-        {/* BILLING / SUBSCRIPTION */}
+        {/* ==================== SUBSCRIPTION / BILLING TAB (SIMULATED PAYMENT GATEWAY) ==================== */}
         {(activeTab.includes("Billing") || activeTab.includes("Subscription")) && (
-          <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4 shadow-xs">
-            <h2 className="font-extrabold text-base text-[#0C1014]">
-              DARYX Professional Plan
-            </h2>
+          <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-              {(
-                [
-                  { id: "starter", name: "Starter Supplier", price: "2,500 EGP/mo", desc: "Up to 10 verified listings" },
-                  { id: "pro_growth", name: "Pro Growth", price: "7,900 EGP/mo", desc: "Unlimited listings + Lead CRM + AI copy" },
-                  { id: "enterprise", name: "Developer Enterprise", price: "24,000 EGP/mo", desc: "Multi-project hub + API sync + SLA" },
-                ] as const
-              ).map((plan) => (
-                <div
-                  key={plan.id}
-                  className={`p-4 rounded-2xl border space-y-2 ${
-                    selectedPlan === plan.id
-                      ? "border-[#054C4B] bg-[#F7F4EC]"
-                      : "border-[#DDD9CF] bg-white"
-                  }`}
-                >
-                  <div className="font-extrabold text-sm">{plan.name}</div>
-                  <div className="font-bold text-[#054C4B] tabular-nums">{plan.price}</div>
-                  <p className="text-[#626A68]">{plan.desc}</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedPlan(plan.id);
-                      notify(`Switched workspace plan to ${plan.name}.`);
-                    }}
-                    className={`w-full py-2 rounded-xl font-bold cursor-pointer ${
-                      selectedPlan === plan.id
-                        ? "bg-daryx-teal-gradient text-white"
-                        : "bg-[#F1EEE6] text-[#0C1014]"
+              {PLANS.map((plan) => {
+                const isCurrent = activePlanId === plan.id;
+                return (
+                  <div
+                    key={plan.id}
+                    className={`p-6 rounded-2xl border flex flex-col justify-between space-y-4 ${
+                      isCurrent
+                        ? "border-[#054C4B] bg-white ring-2 ring-[#054C4B]/20 shadow-md"
+                        : "border-[#DDD9CF] bg-white"
                     }`}
                   >
-                    {selectedPlan === plan.id ? "Active Plan" : "Select Plan"}
-                  </button>
-                </div>
-              ))}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-base text-[#0C1014]">{plan.name}</span>
+                        {isCurrent && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#247A55] text-white text-[10px] font-bold">
+                            ACTIVE
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-2xl font-extrabold text-[#054C4B] tabular-nums">
+                        {plan.monthlyEgp.toLocaleString()} EGP
+                        <span className="text-xs font-semibold text-[#626A68]"> /mo</span>
+                      </div>
+                      <p className="text-[#626A68]">{plan.desc}</p>
+                      <ul className="space-y-1.5 pt-2">
+                        {plan.features.map((f) => (
+                          <li key={f} className="flex items-center gap-1.5 font-semibold text-[#0C1014]">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#054C4B]" />
+                            <span>{f}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCheckoutPlan(plan)}
+                      className={`w-full py-2.5 rounded-xl font-bold cursor-pointer ${
+                        isCurrent
+                          ? "bg-[#F1EEE6] text-[#0C1014] hover:bg-[#DDD9CF]"
+                          : "bg-daryx-teal-gradient text-white shadow-sm"
+                      }`}
+                    >
+                      {isCurrent ? "Renew / Change Billing Cycle" : "Upgrade & Checkout"}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Invoices & Receipts Table */}
+            <div className="bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#DDD9CF] font-extrabold text-sm flex items-center gap-2">
+                <Receipt className="w-4 h-4 text-[#054C4B]" />
+                <span>Billing History & Payment Receipts</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-start text-xs">
+                  <thead className="bg-[#F1EEE6] uppercase text-[#626A68]">
+                    <tr>
+                      <th className="p-3 text-start">Transaction ID</th>
+                      <th className="p-3 text-start">Plan</th>
+                      <th className="p-3 text-start">Method</th>
+                      <th className="p-3 text-start">Amount</th>
+                      <th className="p-3 text-start">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DDD9CF]">
+                    {invoices.map((inv) => (
+                      <tr key={inv.txId}>
+                        <td className="p-3 font-mono font-bold text-[#054C4B]">{inv.txId}</td>
+                        <td className="p-3 font-bold">{inv.planName} ({inv.cycle})</td>
+                        <td className="p-3">{inv.method}</td>
+                        <td className="p-3 font-bold tabular-nums">{inv.amountEgp.toLocaleString()} EGP</td>
+                        <td className="p-3 text-[#626A68]">{inv.date}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
 
-        {/* PROFILE / SETTINGS */}
-        {(activeTab.includes("Profile") || activeTab === "Settings") && (
+        {/* ==================== FULL EDITABLE PROFILE TAB (DISTINCT FROM SETTINGS) ==================== */}
+        {activeTab.includes("Profile") && (
           <form
             onSubmit={handleSaveProfile}
-            className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4 shadow-xs max-w-xl"
+            className="bg-white rounded-2xl border border-[#DDD9CF] p-6 sm:p-8 space-y-6 shadow-xs max-w-3xl text-xs"
           >
-            <h2 className="font-extrabold text-base text-[#0C1014]">
-              {activeTab} — Live Supabase Profile
-            </h2>
-            <div className="space-y-3 text-xs">
+            <div className="flex flex-wrap items-center gap-5 pb-5 border-b border-[#DDD9CF]">
+              <div className="w-20 h-20 rounded-2xl overflow-hidden bg-[#F1EEE6] border border-[#DDD9CF] flex items-center justify-center shrink-0">
+                {editAvatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={editAvatar} alt={editFullName} className="w-full h-full object-cover" />
+                ) : (
+                  <User className="w-8 h-8 text-[#054C4B]" />
+                )}
+              </div>
+              <div className="space-y-2">
+                <div className="font-extrabold text-base text-[#0C1014]">Public Supplier Profile</div>
+                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-daryx-teal-gradient text-white font-bold cursor-pointer">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{uploadingAvatar ? "Uploading..." : "Upload Profile Photo"}</span>
+                  <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block font-bold mb-1">Full Name</label>
+                <label className="block font-bold mb-1">Full Name (English) *</label>
                 <input
                   type="text"
                   required
@@ -1314,7 +1610,16 @@ export function ProWorkspacePortal({
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Organization / Agency Name</label>
+                <label className="block font-bold mb-1">Full Name (Arabic)</label>
+                <input
+                  type="text"
+                  value={editFullNameAr}
+                  onChange={(e) => setEditFullNameAr(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Organization / Agency Name (EN)</label>
                 <input
                   type="text"
                   value={editAgency}
@@ -1323,7 +1628,16 @@ export function ProWorkspacePortal({
                 />
               </div>
               <div>
-                <label className="block font-bold mb-1">Phone</label>
+                <label className="block font-bold mb-1">Organization / Agency Name (AR)</label>
+                <input
+                  type="text"
+                  value={editAgencyAr}
+                  onChange={(e) => setEditAgencyAr(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Phone Number</label>
                 <input
                   type="tel"
                   value={editPhone}
@@ -1331,14 +1645,161 @@ export function ProWorkspacePortal({
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
                 />
               </div>
+              <div>
+                <label className="block font-bold mb-1">WhatsApp Number</label>
+                <input
+                  type="tel"
+                  value={editWhatsapp}
+                  onChange={(e) => setEditWhatsapp(e.target.value)}
+                  placeholder="20100..."
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Years of Experience</label>
+                <input
+                  type="number"
+                  value={editYearsExp}
+                  onChange={(e) => setEditYearsExp(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Avatar Image URL</label>
+                <input
+                  type="url"
+                  value={editAvatar}
+                  onChange={(e) => setEditAvatar(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold mb-1">Professional Bio & Specialties</label>
+              <textarea
+                rows={3}
+                value={editBio}
+                onChange={(e) => setEditBio(e.target.value)}
+                placeholder="Tell buyers and developers about your market expertise..."
+                className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="px-6 py-3 rounded-xl bg-daryx-teal-gradient text-white font-bold shadow-md cursor-pointer"
+            >
+              Save Public Profile
+            </button>
+          </form>
+        )}
+
+        {/* ==================== DEDICATED WORKSPACE SETTINGS TAB (DISTINCT FROM PROFILE) ==================== */}
+        {activeTab === "Settings" && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-5">
+              <div className="font-extrabold text-base text-[#0C1014] flex items-center gap-2">
+                <Bell className="w-4 h-4 text-[#054C4B]" />
+                <span>Workspace Preferences & Notifications</span>
+              </div>
+
+              <div className="space-y-3">
+                {[
+                  { label: "Instant Email alerts for new leads", val: notifyEmail, set: setNotifyEmail },
+                  { label: "WhatsApp lead routing notifications", val: notifyWhatsapp, set: setNotifyWhatsapp },
+                  { label: "Viewing reminder push notifications", val: notifyPush, set: setNotifyPush },
+                ].map((item) => (
+                  <label
+                    key={item.label}
+                    className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] flex items-center justify-between cursor-pointer"
+                  >
+                    <span className="font-semibold text-[#0C1014]">{item.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={item.val}
+                      onChange={(e) => item.set(e.target.checked)}
+                      className="w-4 h-4 accent-[#054C4B]"
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Default Workspace Currency</label>
+                <select
+                  value={defaultCurrency}
+                  onChange={(e) => setDefaultCurrency(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] font-semibold"
+                >
+                  <option value="EGP">EGP — Egyptian Pound</option>
+                  <option value="USD">USD — US Dollar</option>
+                  <option value="AED">AED — UAE Dirham</option>
+                  <option value="SAR">SAR — Saudi Riyal</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Instant Auto-Reply Template for New Inquiries</label>
+                <textarea
+                  rows={2}
+                  value={autoReplyText}
+                  onChange={(e) => setAutoReplyText(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
+                />
+              </div>
+
               <button
-                type="submit"
+                type="button"
+                onClick={() => notify("Workspace preferences saved.")}
                 className="px-5 py-2.5 rounded-xl bg-daryx-teal-gradient text-white font-bold shadow-sm cursor-pointer"
               >
-                Save Changes
+                Save Preferences
               </button>
             </div>
-          </form>
+
+            <div className="lg:col-span-5 space-y-5">
+              <form
+                onSubmit={handleUpdatePassword}
+                className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-3"
+              >
+                <div className="font-extrabold text-sm text-[#0C1014] flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-[#054C4B]" />
+                  <span>Account Security — Update Password</span>
+                </div>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Enter new password (min 6 chars)"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
+                />
+                <button
+                  type="submit"
+                  className="w-full py-2.5 rounded-xl bg-[#0C1014] text-white font-bold cursor-pointer"
+                >
+                  Update Password
+                </button>
+              </form>
+
+              <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-3">
+                <div className="font-extrabold text-sm text-[#0C1014]">Export Workspace Data</div>
+                <p className="text-[#626A68]">
+                  Download your entire CRM lead pipeline as a clean CSV spreadsheet.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleExportLeadsCsv}
+                  className="w-full py-2.5 rounded-xl bg-[#F1EEE6] hover:bg-[#DDD9CF] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-4 h-4 text-[#054C4B]" />
+                  <span>Export Leads CSV ({leads.length})</span>
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </main>
     </div>
