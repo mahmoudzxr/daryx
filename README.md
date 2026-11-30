@@ -67,6 +67,20 @@
 
 ---
 
+## 📱 Flutter Mobile App Showcase (`Daryx-release.apk` — `v2.1.0`)
+
+Real live captures of the rebuilt **4-tab Flutter Mobile App** connected to Supabase (`Explore`, `Interactive Map`, `Property Detail`, `Saved`, `Activity`, `Account`):
+
+| Explore Feed | Interactive Map Pins | Property Detail & Booking |
+| :---: | :---: | :---: |
+| <img src="assets/showcase/mobile-01-explore.png" width="240" alt="DARYX Mobile Explore" /> | <img src="assets/showcase/mobile-02-map.png" width="240" alt="DARYX Mobile Map" /> | <img src="assets/showcase/mobile-03-detail.png" width="240" alt="DARYX Mobile Detail" /> |
+
+| Account & Auth | Saved Homes & Alerts | Activity & Viewings |
+| :---: | :---: | :---: |
+| <img src="assets/showcase/mobile-04-account.png" width="240" alt="DARYX Mobile Account" /> | <img src="assets/showcase/mobile-05-saved.png" width="240" alt="DARYX Mobile Saved" /> | <img src="assets/showcase/mobile-06-activity.png" width="240" alt="DARYX Mobile Activity" /> |
+
+---
+
 ## 🔐 Live Demo Accounts (All 9 Roles — Password: `Daryx@2026`)
 
 | Role | Email | Portal | Access Behavior |
