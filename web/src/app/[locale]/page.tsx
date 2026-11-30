@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { StorefrontExplorer } from "@/components/catalog/StorefrontExplorer";
 import {
+  fetchAreaPriceIndices,
   fetchCompounds,
   fetchPublishedProperties,
 } from "@/lib/data/queries";
@@ -45,9 +46,10 @@ export default async function StorefrontPage({
   const { locale: rawLocale } = await params;
   const locale: Locale = rawLocale === "ar" ? "ar" : "en";
 
-  const [properties, compounds] = await Promise.all([
+  const [properties, compounds, areaIndices] = await Promise.all([
     fetchPublishedProperties(),
     fetchCompounds(),
+    fetchAreaPriceIndices(),
   ]);
 
   return (
@@ -55,6 +57,7 @@ export default async function StorefrontPage({
       locale={locale}
       initialProperties={properties}
       compounds={compounds}
+      areaIndices={areaIndices}
     />
   );
 }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, IBM_Plex_Sans_Arabic } from "next/font/google";
+import { SmoothScroll } from "@/components/motion/SmoothScroll";
+import { ScrollProgressBar } from "@/components/motion/MotionPrimitives";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -69,7 +71,9 @@ export default function RootLayout({
       className={`${plusJakarta.variable} ${ibmPlexArabic.variable}`}
       suppressHydrationWarning
     >
-      <body className="antialiased selection:bg-[#0B4A3A] selection:text-white">
+      <body className="antialiased selection:bg-[#054C4B] selection:text-white">
+        <SmoothScroll />
+        <ScrollProgressBar />
         {children}
       </body>
     </html>

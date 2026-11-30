@@ -1,61 +1,102 @@
 @import "tailwindcss";
 
 @theme {
-  --color-daryx-teal: #0B4A3A;
-  --color-daryx-teal-hover: #08382B;
-  --color-daryx-teal-tint: #E8F1EE;
-  --color-daryx-charcoal: #12191B;
-  --color-daryx-onyx: #0C0E10;
-  --color-daryx-gold: #C59F53;
-  --color-daryx-gold-tint: #F7F1E2;
-  --color-daryx-ivory: #F4F2E9;
+  --color-daryx-dark: #0C1014;
+  --color-daryx-teal: #054C4B;
+  --color-daryx-teal-light: #0C6F6D;
+  --color-daryx-teal-hover: #043B3A;
+  --color-daryx-cream: #F7F4EC;
+  --color-daryx-soft: #F1EEE6;
   --color-daryx-white: #FFFFFF;
-  --color-daryx-border: #E4E0D2;
-  --color-daryx-dark-border: #222B2E;
-  --color-daryx-muted: #4A5558;
+  --color-daryx-secondary: #626A68;
+  --color-daryx-border: #DDD9CF;
+  --color-state-success: #247A55;
+  --color-state-warning: #A96C18;
+  --color-state-error: #B43A36;
+  --color-state-info: #356B8C;
   --font-sans: var(--font-jakarta), var(--font-arabic), system-ui, sans-serif;
   --font-arabic: var(--font-arabic), "IBM Plex Sans Arabic", "Cairo", sans-serif;
 }
 
 :root {
-  --daryx-teal: #0B4A3A;
-  --daryx-charcoal: #12191B;
-  --daryx-onyx: #0C0E10;
-  --daryx-gold: #C59F53;
-  --daryx-ivory: #F4F2E9;
-  --daryx-white: #FFFFFF;
-  --daryx-border: #E4E0D2;
+  --brand-dark: #0C1014;
+  --brand-teal: #054C4B;
+  --brand-teal-glow: #0C6F6D;
+  --brand-cream: #F7F4EC;
+  --surface-white: #FFFFFF;
+  --surface-soft: #F1EEE6;
+  --text-primary: #0C1014;
+  --text-secondary: #626A68;
+  --border-default: #DDD9CF;
 }
 
 html {
-  scroll-behavior: smooth;
-  background-color: #F4F2E9;
-  color: #0C0E10;
+  background-color: #F7F4EC;
+  color: #0C1014;
 }
 
 body {
-  background-color: #F4F2E9;
-  color: #0C0E10;
+  background-color: #F7F4EC;
+  color: #0C1014;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Custom Leaflet Price Pin Styling */
+/* ========================================================
+   DARYX v3.0 MODERN GRADIENT SYSTEM (Strict Brand Palette)
+   ======================================================== */
+.bg-daryx-hero {
+  background: radial-gradient(circle at 82% 18%, rgba(12, 111, 109, 0.34) 0%, rgba(5, 76, 75, 0.12) 38%, transparent 68%),
+              linear-gradient(135deg, #0C1014 0%, #092627 52%, #054C4B 100%);
+}
+
+.bg-daryx-teal-gradient {
+  background: linear-gradient(135deg, #054C4B 0%, #0C6F6D 100%);
+}
+
+.bg-daryx-teal-gradient:hover {
+  background: linear-gradient(135deg, #043B3A 0%, #054C4B 100%);
+}
+
+.bg-daryx-dark-gradient {
+  background: linear-gradient(145deg, #0C1014 0%, #102527 65%, #054C4B 100%);
+}
+
+.bg-daryx-cream-gradient {
+  background: linear-gradient(180deg, #F7F4EC 0%, #FFFFFF 50%, #F1EEE6 100%);
+}
+
+.glass-surface {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(221, 217, 207, 0.75);
+}
+
+.glass-dark {
+  background: rgba(12, 16, 20, 0.58);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Custom Leaflet Price Pin Styling (DARYX Dark & Teal Gradient) */
 .daryx-map-pin {
-  background: #12191B;
+  background: linear-gradient(135deg, #0C1014 0%, #112A2B 100%);
   color: #FFFFFF;
-  border: 1.5px solid #C59F53;
+  border: 1.5px solid #FFFFFF;
   border-radius: 9999px;
-  padding: 5px 11px;
+  padding: 5px 12px;
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
-  box-shadow: 0 8px 20px -4px rgba(12, 14, 16, 0.38);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 8px 20px -4px rgba(12, 16, 20, 0.34);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), background 0.22s ease;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -63,14 +104,14 @@ body {
 
 .daryx-map-pin:hover,
 .daryx-map-pin-active {
-  background: #0B4A3A !important;
+  background: linear-gradient(135deg, #054C4B 0%, #0C6F6D 100%) !important;
   color: #FFFFFF !important;
-  border-color: #C59F53 !important;
-  transform: scale(1.08) translateY(-2px);
+  border-color: #FFFFFF !important;
+  transform: scale(1.08);
   z-index: 999 !important;
 }
 
 .leaflet-container {
   font-family: inherit !important;
-  background: #EAE6D7 !important;
+  background: #F1EEE6 !important;
 }

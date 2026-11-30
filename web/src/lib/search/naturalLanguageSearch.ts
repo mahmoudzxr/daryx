@@ -234,7 +234,7 @@ export function getVerificationBadgeMeta(
         whatWasChecked: isAr
           ? "تم التحقق من: رخصة الوسيط/المطور + إتاحة الوحدة الفعلية + جدول السداد"
           : "Checked: Advisor license + active unit availability + developer payment schedule",
-        tone: "bg-[#0B4A3A] text-white border-[#C59F53]/50",
+        tone: "bg-[#054C4B] text-white border-[#0C6F6D]/50",
       };
     case "developer_project_checked":
       return {
@@ -244,7 +244,7 @@ export function getVerificationBadgeMeta(
         whatWasChecked: isAr
           ? "تم التحقق من: مطابقة المشروع للمخطط العام للمطور العقاري"
           : "Checked: Official developer masterplan & project unit allocation",
-        tone: "bg-[#0B4A3A] text-white border-white/20",
+        tone: "bg-[#054C4B] text-white border-white/20",
       };
     case "owner_authorization_checked":
       return {
@@ -254,7 +254,7 @@ export function getVerificationBadgeMeta(
         whatWasChecked: isAr
           ? "تم التحقق من: تفويض العرض من المالك وهوية المعلن"
           : "Checked: Owner listing authorization & advertiser identity",
-        tone: "bg-[#12191B] text-[#C59F53] border-[#C59F53]/50",
+        tone: "bg-[#0C1014] text-[#0C6F6D] border-[#0C6F6D]/50",
       };
     case "broker_agency_checked":
       return {
@@ -264,7 +264,7 @@ export function getVerificationBadgeMeta(
         whatWasChecked: isAr
           ? "تم التحقق من: السجل التجاري للوكالة العقارية وهوية المستشار"
           : "Checked: Agency commercial registry & advisor phone/identity",
-        tone: "bg-[#12191B] text-white border-white/20",
+        tone: "bg-[#0C1014] text-white border-white/20",
       };
     case "contact_checked":
       return {
@@ -272,7 +272,7 @@ export function getVerificationBadgeMeta(
         whatWasChecked: isAr
           ? "تم التحقق من: رقم الهاتف والبريد الإلكتروني فقط"
           : "Checked: Phone & email verification only",
-        tone: "bg-[#F4F2E9] text-[#12191B] border-[#E4E0D2]",
+        tone: "bg-[#F7F4EC] text-[#0C1014] border-[#DDD9CF]",
       };
     default:
       return {
@@ -280,7 +280,7 @@ export function getVerificationBadgeMeta(
         whatWasChecked: isAr
           ? "بيانات مقدمة من المعلن ولم يكتمل فحص المستندات بعد"
           : "Supplied by advertiser; documentary verification pending",
-        tone: "bg-[#F4F2E9] text-[#4A5558] border-[#E4E0D2]",
+        tone: "bg-[#F7F4EC] text-[#626A68] border-[#DDD9CF]",
       };
   }
 }

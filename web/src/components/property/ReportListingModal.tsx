@@ -53,10 +53,10 @@ export function ReportListingModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white text-[#0C0E10] rounded-2xl border border-[#E4E0D2] max-w-md w-full p-6 space-y-4 shadow-2xl">
-        <div className="flex items-center justify-between pb-3 border-b border-[#E4E0D2]">
-          <div className="flex items-center gap-2 text-[#12191B] font-extrabold">
-            <ShieldAlert className="w-5 h-5 text-[#C59F53]" />
+      <div className="bg-white text-[#0C0E10] rounded-2xl border border-[#DDD9CF] max-w-md w-full p-6 space-y-4 shadow-2xl">
+        <div className="flex items-center justify-between pb-3 border-b border-[#DDD9CF]">
+          <div className="flex items-center gap-2 text-[#0C1014] font-extrabold">
+            <ShieldAlert className="w-5 h-5 text-[#0C6F6D]" />
             <h3>
               {isAr
                 ? "الإبلاغ عن ملاحظة أو تكرار الإعلان"
@@ -66,15 +66,15 @@ export function ReportListingModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-[#F4F2E9] cursor-pointer"
+            className="p-1 rounded-lg hover:bg-[#F7F4EC] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {done ? (
-          <div className="p-4 rounded-xl bg-[#E8F1EE] border border-[#0B4A3A] space-y-2 text-xs">
-            <div className="flex items-center gap-2 font-extrabold text-[#0B4A3A] text-sm">
+          <div className="p-4 rounded-xl bg-[#E8F1EE] border border-[#054C4B] space-y-2 text-xs">
+            <div className="flex items-center gap-2 font-extrabold text-[#054C4B] text-sm">
               <CheckCircle2 className="w-5 h-5" />
               <span>
                 {isAr
@@ -82,7 +82,7 @@ export function ReportListingModal({
                   : "Report Logged in Moderation Queue"}
               </span>
             </div>
-            <p className="text-[#12191B]">
+            <p className="text-[#0C1014]">
               {isAr
                 ? "سيقوم فريق مراجعة الإعلانات بالتحقق من إتاحة الوحدة والسعر خلال ساعات العمل."
                 : "Our listing moderation team will verify unit availability and pricing evidence against our SLA."}
@@ -93,19 +93,19 @@ export function ReportListingModal({
                 setDone(false);
                 onClose();
               }}
-              className="mt-2 px-4 py-2 rounded-lg bg-[#12191B] text-white font-bold cursor-pointer"
+              className="mt-2 px-4 py-2 rounded-lg bg-[#0C1014] text-white font-bold cursor-pointer"
             >
               {isAr ? "إغلاق" : "Close"}
             </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3 text-xs">
-            <div className="text-[#4A5558] font-semibold truncate">
+            <div className="text-[#626A68] font-semibold truncate">
               {propertyTitle}
             </div>
 
             <div>
-              <label className="block font-bold text-[#12191B] mb-1">
+              <label className="block font-bold text-[#0C1014] mb-1">
                 {isAr ? "سبب البلاغ" : "Issue Category"}
               </label>
               <select
@@ -113,7 +113,7 @@ export function ReportListingModal({
                 onChange={(e) =>
                   setReportType(e.target.value as typeof reportType)
                 }
-                className="w-full px-3 py-2.5 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] font-semibold"
+                className="w-full px-3 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] font-semibold"
               >
                 <option value="inaccurate_price">
                   {isAr
@@ -142,7 +142,7 @@ export function ReportListingModal({
             </div>
 
             <div>
-              <label className="block font-bold text-[#12191B] mb-1">
+              <label className="block font-bold text-[#0C1014] mb-1">
                 {isAr ? "تفاصيل الملاحظة *" : "Verification Notes *"}
               </label>
               <textarea
@@ -156,12 +156,12 @@ export function ReportListingModal({
                     ? "يرجى توضيح الملاحظة لفريق مراجعة الجودة..."
                     : "Describe what needs correction or re-verification..."
                 }
-                className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2]"
+                className="w-full px-3 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
               />
             </div>
 
             <div>
-              <label className="block font-bold text-[#12191B] mb-1">
+              <label className="block font-bold text-[#0C1014] mb-1">
                 {isAr
                   ? "بريدك الإلكتروني للمتابعة (اختياري)"
                   : "Your Email for Moderation Update (Optional)"}
@@ -171,14 +171,14 @@ export function ReportListingModal({
                 value={contact}
                 onChange={(e) => setContact(e.target.value)}
                 placeholder="reviewer@daryx.eg"
-                className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2]"
+                className="w-full px-3 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]"
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 rounded-xl bg-[#0B4A3A] text-white font-extrabold text-sm cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#054C4B] text-white font-extrabold text-sm cursor-pointer"
             >
               {submitting
                 ? isAr

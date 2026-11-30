@@ -1,16 +1,16 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' as intl;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../../core/models/property_model.dart';
 import '../../core/providers/daryx_providers.dart';
 import '../../core/theme/daryx_theme.dart';
 
+/// DARYX v3.0 Customer Mobile App Shell
+/// Strictly 5 Customer Bottom Tabs: Explore, Saved, Activity, Inbox, Me
+/// 100% live Supabase data, real Supabase Auth, zero dead buttons, zero Pro/Ops links.
 class DaryxMobileShell extends ConsumerStatefulWidget {
   const DaryxMobileShell({super.key});
 
@@ -19,127 +19,47 @@ class DaryxMobileShell extends ConsumerStatefulWidget {
 }
 
 class _DaryxMobileShellState extends ConsumerState<DaryxMobileShell> {
-  int _currentIndex = 0;
-  final TextEditingController _chatController = TextEditingController();
-  static const String _defaultLeadId = '44444444-4444-4444-8444-444444444401';
+  int _tabIndex = 0;
+  bool _showMap = false;
+  DaryxProperty? _mapSelected;
 
-  String _formatEgp(int amount, bool isAr) {
-    final fmt = NumberFormat.decimalPattern(isAr ? 'ar_EG' : 'en_US');
-    return isAr ? '${fmt.format(amount)} ج.م' : '${fmt.format(amount)} EGP';
+  final _searchCtrl = TextEditingController();
+  final _chatCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController(text: 'buyer@daryx.eg');
+  final _passCtrl = TextEditingController(text: 'Daryx@2026');
+  bool _authBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(favoritesProvider.notifier).syncFromSupabase();
+    });
   }
 
-  Future<void> _submitInstantViewingLead(
-    DaryxProperty property,
-    bool isAr,
-  ) async {
-    await Supabase.instance.client.from('leads').insert({
-      'property_id': property.id,
-      'broker_id': property.brokerId,
-      'name': 'Mobile App Client',
-      'phone': '+201099887766',
-      'inquiry_type': 'viewing',
-      'message':
-          'Instant viewing request from Daryx Flutter App for ${property.titleEn}',
-      'stage': 'new',
-      'source': 'mobile',
-    });
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    _chatCtrl.dispose();
+    _emailCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
 
+  String _formatPrice(int egp, bool isAr) {
+    final compact = intl.NumberFormat.compact(locale: isAr ? 'ar_EG' : 'en_US')
+        .format(egp);
+    return isAr ? '$compact ج.م' : 'EGP $compact';
+  }
+
+  void _showSnack(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: DaryxColors.deepTeal,
-        content: Text(
-          isAr
-              ? '⚡ تم إرسال طلب المعاينة لحظياً إلى لوحة CRM الوسيط (<300ms)'
-              : '⚡ Viewing synced to Broker Web CRM in <300ms via Supabase Realtime!',
-        ),
+        content: Text(msg),
+        backgroundColor: DaryxColors.teal,
+        behavior: SnackBarBehavior.floating,
       ),
-    );
-  }
-
-  void _openAdvancedFilterSheet(BuildContext context, bool isAr) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: DaryxColors.opticWhite,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return Consumer(
-          builder: (context, ref, _) {
-            final radius = ref.watch(gpsRadiusKmProvider);
-            final category = ref.watch(selectedCategoryProvider);
-            return Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    isAr
-                        ? 'فلترة معمارية متقدمة ونطاق GPS'
-                        : 'Architectural Filter & GPS Radar Radius',
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: DaryxColors.darkCharcoal,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    isAr
-                        ? 'نطاق البحث الجغرافي: ${radius.toStringAsFixed(0)} كم'
-                        : 'Live GPS Discovery Radius: ${radius.toStringAsFixed(0)} km',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: DaryxColors.deepTeal,
-                    ),
-                  ),
-                  Slider(
-                    value: radius,
-                    min: 1,
-                    max: 25,
-                    divisions: 24,
-                    activeColor: DaryxColors.deepTeal,
-                    onChanged: (v) =>
-                        ref.read(gpsRadiusKmProvider.notifier).state = v,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      'all',
-                      'villa',
-                      'penthouse',
-                      'chalet',
-                      'apartment',
-                      'commercial',
-                    ].map((type) {
-                      final active = category == type;
-                      return ChoiceChip(
-                        label: Text(type.toUpperCase()),
-                        selected: active,
-                        selectedColor: DaryxColors.deepTeal,
-                        labelStyle: TextStyle(
-                          color: active
-                              ? DaryxColors.opticWhite
-                              : DaryxColors.darkCharcoal,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                        onSelected: (_) => ref
-                            .read(selectedCategoryProvider.notifier)
-                            .state = type,
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-              ),
-            );
-          },
-        );
-      },
     );
   }
 
@@ -147,295 +67,323 @@ class _DaryxMobileShellState extends ConsumerState<DaryxMobileShell> {
   Widget build(BuildContext context) {
     final locale = ref.watch(localeProvider);
     final isAr = locale == 'ar';
-    final propertiesAsync = ref.watch(livePropertiesStreamProvider);
-    final favorites = ref.watch(favoritesProvider);
-    final selectedCat = ref.watch(selectedCategoryProvider);
+    final propsAsync = ref.watch(livePropertiesStreamProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const DaryxBrandLockup(reversed: true, size: 32),
-        actions: [
-          IconButton(
-            tooltip: isAr ? 'فلترة متقدمة' : 'Advanced Filters',
-            onPressed: () => _openAdvancedFilterSheet(context, isAr),
-            icon: const Icon(Icons.tune_rounded, color: DaryxColors.warmGold),
-          ),
-          TextButton(
-            onPressed: () {
-              ref.read(localeProvider.notifier).state = isAr ? 'en' : 'ar';
-            },
-            child: Text(
-              isAr ? 'EN' : 'عربي',
-              style: const TextStyle(
-                color: DaryxColors.warmGold,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
+      backgroundColor: DaryxColors.cream,
+      body: IndexedStack(
+        index: _tabIndex,
+        children: [
+          _buildExploreTab(isAr, propsAsync),
+          _buildSavedTab(isAr, propsAsync),
+          _buildActivityTab(isAr),
+          _buildInboxTab(isAr),
+          _buildMeTab(isAr),
         ],
       ),
-      body: propertiesAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: DaryxColors.deepTeal),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: DaryxColors.white,
+          border: Border(top: BorderSide(color: DaryxColors.border, width: 1)),
         ),
-        error: (err, _) => Center(child: Text('Realtime error: $err')),
-        data: (allProps) {
-          final filtered = allProps.where((p) {
-            if (selectedCat != 'all' && p.propertyType != selectedCat) {
-              return false;
-            }
-            return true;
-          }).toList();
-
-          switch (_currentIndex) {
-            case 0:
-              return _buildHomeDiscovery(filtered, favorites, isAr);
-            case 1:
-              return _buildLiveGpsMap(filtered, isAr);
-            case 2:
-              return _buildFavoritesTab(allProps, favorites, isAr);
-            case 3:
-              return _buildLiveBrokerChat(isAr);
-            case 4:
-            default:
-              return _buildProfileAndRoleSelect(isAr);
-          }
-        },
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        backgroundColor: DaryxColors.opticWhite,
-        indicatorColor: DaryxColors.deepTeal.withValues(alpha: 0.15),
-        onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.villa_outlined),
-            selectedIcon: const Icon(
-              Icons.villa_rounded,
-              color: DaryxColors.deepTeal,
+        child: NavigationBar(
+          selectedIndex: _tabIndex,
+          backgroundColor: DaryxColors.white,
+          indicatorColor: DaryxColors.teal.withValues(alpha: 0.14),
+          onDestinationSelected: (i) => setState(() => _tabIndex = i),
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.explore_outlined),
+              selectedIcon: const Icon(Icons.explore, color: DaryxColors.teal),
+              label: isAr ? 'استكشف' : 'Explore',
             ),
-            label: isAr ? 'الرئيسية' : 'Discover',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.radar_rounded),
-            selectedIcon: const Icon(
-              Icons.radar_rounded,
-              color: DaryxColors.deepTeal,
+            NavigationDestination(
+              icon: const Icon(Icons.favorite_border),
+              selectedIcon: const Icon(Icons.favorite, color: DaryxColors.teal),
+              label: isAr ? 'المحفوظات' : 'Saved',
             ),
-            label: isAr ? 'رادار GPS' : 'GPS Map',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.favorite_border_rounded),
-            selectedIcon: const Icon(
-              Icons.favorite_rounded,
-              color: DaryxColors.deepTeal,
+            NavigationDestination(
+              icon: const Icon(Icons.calendar_today_outlined),
+              selectedIcon:
+                  const Icon(Icons.calendar_today, color: DaryxColors.teal),
+              label: isAr ? 'النشاط' : 'Activity',
             ),
-            label: isAr ? 'المفضلة' : 'Saved',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.chat_bubble_outline_rounded),
-            selectedIcon: const Icon(
-              Icons.chat_bubble_rounded,
-              color: DaryxColors.deepTeal,
+            NavigationDestination(
+              icon: const Icon(Icons.chat_bubble_outline),
+              selectedIcon:
+                  const Icon(Icons.chat_bubble, color: DaryxColors.teal),
+              label: isAr ? 'الرسائل' : 'Inbox',
             ),
-            label: isAr ? 'محادثة فورية' : 'Live Chat',
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(
-              Icons.person_rounded,
-              color: DaryxColors.deepTeal,
+            NavigationDestination(
+              icon: const Icon(Icons.person_outline),
+              selectedIcon: const Icon(Icons.person, color: DaryxColors.teal),
+              label: isAr ? 'حسابي' : 'Me',
             ),
-            label: isAr ? 'حسابي' : 'Profile',
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  /// Screen 1 & 2: Home Discovery Feed + Property Detail Modal
-  Widget _buildHomeDiscovery(
-    List<DaryxProperty> properties,
-    Set<String> favorites,
+  // ==================== TAB 1: EXPLORE (LIST + INTERACTIVE MAP) ====================
+  Widget _buildExploreTab(
     bool isAr,
+    AsyncValue<List<DaryxProperty>> propsAsync,
   ) {
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: properties.length,
-      itemBuilder: (context, index) {
-        final prop = properties[index];
-        final isFav = favorites.contains(prop.id);
-        final title = isAr ? prop.titleAr : prop.titleEn;
-        final city = isAr ? prop.cityAr : prop.city;
+    final query = ref.watch(searchQueryProvider).toLowerCase();
+    final mode = ref.watch(listingModeProvider);
+    final category = ref.watch(selectedCategoryProvider);
+    final favorites = ref.watch(favoritesProvider);
 
-        return Card(
-          margin: const EdgeInsets.only(bottom: 16),
-          clipBehavior: Clip.antiAlias,
+    return Column(
+      children: [
+        // Modern Gradient Hero AppBar
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + 12,
+            left: 16,
+            right: 16,
+            bottom: 16,
+          ),
+          decoration: const BoxDecoration(gradient: DaryxColors.heroGradient),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Stack(
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  CachedNetworkImage(
-                    imageUrl: prop.coverImageUrl,
-                    height: 210,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                  ),
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: DaryxColors.darkCharcoal,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: DaryxColors.warmGold),
-                      ),
-                      child: Text(
-                        prop.propertyType.toUpperCase(),
-                        style: const TextStyle(
-                          color: DaryxColors.warmGold,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                  const DaryxBrandLockup(reversed: true, size: 30),
+                  Row(
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          ref.read(localeProvider.notifier).state =
+                              isAr ? 'en' : 'ar';
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: DaryxColors.white,
+                          backgroundColor:
+                              DaryxColors.white.withValues(alpha: 0.12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: Text(
+                          isAr ? 'EN' : 'عربي',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: IconButton.filled(
-                      style: IconButton.styleFrom(
-                        backgroundColor: DaryxColors.darkCharcoal,
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        onPressed: () => setState(() => _showMap = !_showMap),
+                        style: IconButton.styleFrom(
+                          backgroundColor: DaryxColors.tealLuminous,
+                          foregroundColor: DaryxColors.white,
+                        ),
+                        icon: Icon(_showMap ? Icons.list_alt : Icons.map_outlined),
+                        tooltip: _showMap
+                            ? (isAr ? 'عرض القائمة' : 'List View')
+                            : (isAr ? 'عرض الخريطة' : 'Map View'),
                       ),
-                      onPressed: () =>
-                          ref.read(favoritesProvider.notifier).toggle(prop.id),
-                      icon: Icon(
-                        isFav ? Icons.favorite : Icons.favorite_border,
-                        color: isFav
-                            ? DaryxColors.warmGold
-                            : DaryxColors.opticWhite,
-                      ),
-                    ),
+                    ],
                   ),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 12),
+              // Frosted Search Bar
+              TextField(
+                controller: _searchCtrl,
+                onChanged: (v) =>
+                    ref.read(searchQueryProvider.notifier).state = v,
+                style: const TextStyle(fontSize: 13, color: DaryxColors.dark),
+                decoration: InputDecoration(
+                  hintText: isAr
+                      ? 'ابحث بالمدينة أو الكمبوند (ميفيدا، زايد، مراسي)...'
+                      : 'Search city or compound (Mivida, Zayed, Marassi)...',
+                  prefixIcon: const Icon(Icons.search, color: DaryxColors.teal),
+                  suffixIcon: query.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.close, size: 18),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            ref.read(searchQueryProvider.notifier).state = '';
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: DaryxColors.white,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              // Buy / Rent / Category Filter Chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
-                    Text(
-                      _formatEgp(prop.priceEgp, isAr),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: DaryxColors.deepTeal,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: DaryxColors.darkCharcoal,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '$city • ${prop.areaSqm} m² • ${prop.bedrooms} Beds • ${prop.bathrooms} Baths',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: DaryxColors.mutedSlate,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: DaryxColors.deepTeal,
-                            ),
-                            onPressed: () =>
-                                _submitInstantViewingLead(prop, isAr),
-                            icon: const Icon(Icons.calendar_today, size: 15),
-                            label: Text(
-                              isAr ? 'حجز معاينة فورية' : 'Instant Viewing',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        IconButton.outlined(
-                          onPressed: () => launchUrl(
-                            Uri.parse('https://wa.me/201009876543'),
-                          ),
-                          icon: const Icon(
-                            Icons.chat_rounded,
-                            color: DaryxColors.deepTeal,
-                          ),
-                        ),
-                      ],
-                    ),
+                    _modeChip('all', isAr ? 'الكل' : 'All', mode),
+                    const SizedBox(width: 6),
+                    _modeChip('sale', isAr ? 'شراء' : 'Buy', mode),
+                    const SizedBox(width: 6),
+                    _modeChip('rent', isAr ? 'إيجار' : 'Rent', mode),
+                    const SizedBox(width: 12),
+                    _catChip('all', isAr ? 'كل الأنواع' : 'All Types', category),
+                    const SizedBox(width: 6),
+                    _catChip('villa', isAr ? 'فيلا' : 'Villa', category),
+                    const SizedBox(width: 6),
+                    _catChip('apartment', isAr ? 'شقة' : 'Apartment', category),
+                    const SizedBox(width: 6),
+                    _catChip('chalet', isAr ? 'شاليه' : 'Chalet', category),
                   ],
                 ),
               ),
             ],
           ),
-        );
-      },
+        ),
+
+        // Body: Live Properties List or Interactive Map
+        Expanded(
+          child: propsAsync.when(
+            loading: () => const Center(
+              child: CircularProgressIndicator(color: DaryxColors.teal),
+            ),
+            error: (err, _) => Center(child: Text('Error: $err')),
+            data: (allProps) {
+              final filtered = allProps.where((p) {
+                if (mode != 'all' && p.listingType != mode) return false;
+                if (category != 'all' && p.propertyType != category) {
+                  return false;
+                }
+                if (query.isNotEmpty) {
+                  final hay =
+                      '${p.titleEn} ${p.titleAr} ${p.city} ${p.cityAr}'.toLowerCase();
+                  if (!hay.contains(query)) return false;
+                }
+                return true;
+              }).toList();
+
+              if (_showMap) {
+                return _buildMapView(isAr, filtered, favorites);
+              }
+
+              if (filtered.isEmpty) {
+                return Center(
+                  child: Text(
+                    isAr ? 'لا توجد وحدات مطابقة' : 'No matching residences found',
+                    style: const TextStyle(color: DaryxColors.secondaryText),
+                  ),
+                );
+              }
+
+              return ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: filtered.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 14),
+                itemBuilder: (context, idx) =>
+                    _buildPropertyCard(isAr, filtered[idx], favorites),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 
-  /// Screen 3: Live GPS Nearby Properties Map (flutter_map + OpenStreetMap)
-  Widget _buildLiveGpsMap(List<DaryxProperty> properties, bool isAr) {
-    final radiusKm = ref.watch(gpsRadiusKmProvider);
-    const userCenter = LatLng(30.0192, 31.4945); // Fifth Settlement, New Cairo
+  Widget _modeChip(String id, String label, String current) {
+    final active = current == id;
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: active ? DaryxColors.white : DaryxColors.dark,
+        ),
+      ),
+      selected: active,
+      selectedColor: DaryxColors.tealLuminous,
+      backgroundColor: DaryxColors.white.withValues(alpha: 0.9),
+      side: BorderSide.none,
+      onSelected: (_) => ref.read(listingModeProvider.notifier).state = id,
+    );
+  }
 
+  Widget _catChip(String id, String label, String current) {
+    final active = current == id;
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: active ? DaryxColors.dark : DaryxColors.white,
+        ),
+      ),
+      selected: active,
+      selectedColor: const Color(0xFF5EEAD4),
+      backgroundColor: DaryxColors.white.withValues(alpha: 0.14),
+      side: BorderSide.none,
+      onSelected: (_) => ref.read(selectedCategoryProvider.notifier).state = id,
+    );
+  }
+
+  Widget _buildMapView(
+    bool isAr,
+    List<DaryxProperty> props,
+    Set<String> favorites,
+  ) {
     return Stack(
       children: [
         FlutterMap(
-          options: const MapOptions(
-            initialCenter: userCenter,
-            initialZoom: 11.0,
+          options: MapOptions(
+            initialCenter: props.isNotEmpty
+                ? LatLng(props.first.lat, props.first.lng)
+                : const LatLng(30.0192, 31.4945),
+            initialZoom: 10.5,
           ),
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.daryx.realestate',
+              userAgentPackageName: 'eg.daryx.app',
             ),
             MarkerLayer(
-              markers: properties.map((p) {
+              markers: props.map((p) {
+                final selected = _mapSelected?.id == p.id;
                 return Marker(
                   point: LatLng(p.lat, p.lng),
-                  width: 115,
+                  width: 112,
                   height: 36,
                   child: GestureDetector(
-                    onTap: () => _submitInstantViewingLead(p, isAr),
+                    onTap: () => setState(() => _mapSelected = p),
                     child: Container(
-                      alignment: Alignment.center,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+                        horizontal: 10,
+                        vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: DaryxColors.darkCharcoal,
+                        gradient: selected
+                            ? DaryxColors.tealGradient
+                            : const LinearGradient(
+                                colors: [DaryxColors.dark, Color(0xFF1A2528)],
+                              ),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: DaryxColors.warmGold,
-                          width: 1.5,
-                        ),
+                        border: Border.all(color: DaryxColors.white, width: 1.5),
                       ),
+                      alignment: Alignment.center,
                       child: Text(
-                        '${(p.priceEgp / 1000000).toStringAsFixed(1)}M EGP',
+                        _formatPrice(p.priceEgp, isAr),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: DaryxColors.opticWhite,
+                          color: DaryxColors.white,
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                         ),
@@ -447,215 +395,825 @@ class _DaryxMobileShellState extends ConsumerState<DaryxMobileShell> {
             ),
           ],
         ),
-        Positioned(
-          top: 16,
-          left: 16,
-          right: 16,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: DaryxColors.darkCharcoal,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: DaryxColors.warmGold),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        if (_mapSelected != null)
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 16,
+            child: _buildPropertyCard(isAr, _mapSelected!, favorites),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPropertyCard(
+    bool isAr,
+    DaryxProperty prop,
+    Set<String> favorites,
+  ) {
+    final saved = favorites.contains(prop.id);
+    return GestureDetector(
+      onTap: () => _openPropertyDetailSheet(isAr, prop),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
               children: [
-                Text(
-                  isAr
-                      ? 'رادار GPS نشط • نطاق ${radiusKm.toStringAsFixed(0)} كم'
-                      : 'Live GPS Radar • ${radiusKm.toStringAsFixed(0)} km Radius',
-                  style: const TextStyle(
-                    color: DaryxColors.opticWhite,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                SizedBox(
+                  height: 176,
+                  width: double.infinity,
+                  child: Image.network(
+                    prop.coverImageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: DaryxColors.softCream,
+                      child: const Icon(
+                        Icons.villa_outlined,
+                        size: 48,
+                        color: DaryxColors.teal,
+                      ),
+                    ),
                   ),
                 ),
-                Text(
-                  '${properties.length} Units',
-                  style: const TextStyle(
-                    color: DaryxColors.warmGold,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: DaryxColors.dark.withValues(alpha: 0.85),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      prop.listingType == 'rent'
+                          ? (isAr ? 'للإيجار' : 'For Rent')
+                          : (isAr ? 'للبيع' : 'For Sale'),
+                      style: const TextStyle(
+                        color: DaryxColors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: InkWell(
+                    onTap: () async {
+                      await ref.read(favoritesProvider.notifier).toggle(prop.id);
+                      _showSnack(
+                        saved
+                            ? (isAr ? 'تمت الإزالة من المحفوظات' : 'Removed from Saved')
+                            : (isAr ? 'تم الحفظ في قائمتك' : 'Saved to Favorites'),
+                      );
+                    },
+                    child: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: saved
+                          ? DaryxColors.error
+                          : DaryxColors.white.withValues(alpha: 0.92),
+                      child: Icon(
+                        saved ? Icons.favorite : Icons.favorite_border,
+                        size: 18,
+                        color: saved ? DaryxColors.white : DaryxColors.dark,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// Screen 6: Favorites & Saved Alerts
-  Widget _buildFavoritesTab(
-    List<DaryxProperty> allProps,
-    Set<String> favorites,
-    bool isAr,
-  ) {
-    final saved = allProps.where((p) => favorites.contains(p.id)).toList();
-    if (saved.isEmpty) {
-      return Center(
-        child: Text(
-          isAr ? 'لا توجد وحدات محفوظة بعد.' : 'No saved residences yet.',
-        ),
-      );
-    }
-    return _buildHomeDiscovery(saved, favorites, isAr);
-  }
-
-  /// Screen 7: Real-Time Broker Chat (<300ms Web <-> Flutter sync)
-  Widget _buildLiveBrokerChat(bool isAr) {
-    final messagesAsync =
-        ref.watch(liveMessagesStreamProvider(_defaultLeadId));
-
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          color: DaryxColors.darkCharcoal,
-          child: Text(
-            isAr
-                ? 'محادثة فورية مع كريم المنصوري (داريكس للاستشارات) • تزامن <300ms'
-                : 'Live Chat • Karim El-Mansoury (Daryx Advisory) • <300ms Sync',
-            style: const TextStyle(
-              color: DaryxColors.warmGold,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
-            ),
-          ),
-        ),
-        Expanded(
-          child: messagesAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(child: Text('$e')),
-            data: (msgs) => ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: msgs.length,
-              itemBuilder: (ctx, i) {
-                final m = msgs[i];
-                final isBuyer = m['sender_role'] == 'buyer';
-                return Align(
-                  alignment:
-                      isBuyer ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isBuyer
-                          ? DaryxColors.deepTeal
-                          : DaryxColors.opticWhite,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: DaryxColors.warmBorder),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _formatPrice(prop.priceEgp, isAr),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: DaryxColors.teal,
                     ),
-                    child: Text(
-                      (m['body'] ?? '').toString(),
-                      style: TextStyle(
-                        color: isBuyer
-                            ? DaryxColors.opticWhite
-                            : DaryxColors.onyxBlack,
-                        fontWeight: FontWeight.w600,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    isAr ? prop.titleAr : prop.titleEn,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: DaryxColors.dark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 14,
+                        color: DaryxColors.secondaryText,
                       ),
-                    ),
+                      const SizedBox(width: 4),
+                      Text(
+                        isAr ? prop.cityAr : prop.city,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: DaryxColors.secondaryText,
+                        ),
+                      ),
+                    ],
                   ),
-                );
-              },
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${prop.bedrooms} ${isAr ? "غرف" : "Beds"} · ${prop.bathrooms} ${isAr ? "حمام" : "Baths"} · ${prop.areaSqm} m²',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: DaryxColors.secondaryText,
+                        ),
+                      ),
+                      const Icon(
+                        Icons.verified_outlined,
+                        size: 16,
+                        color: DaryxColors.success,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _chatController,
-                  decoration: InputDecoration(
-                    hintText: isAr
-                        ? 'اكتب رسالة فورية للوسيط...'
-                        : 'Message broker CRM in real time...',
-                    filled: true,
-                    fillColor: DaryxColors.opticWhite,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                style: IconButton.styleFrom(
-                  backgroundColor: DaryxColors.deepTeal,
-                ),
-                onPressed: () async {
-                  final text = _chatController.text.trim();
-                  if (text.isEmpty) return;
-                  _chatController.clear();
-                  await Supabase.instance.client.from('messages').insert({
-                    'lead_id': _defaultLeadId,
-                    'sender_role': 'buyer',
-                    'sender_name': 'Omar El-Saeed (Flutter Mobile)',
-                    'body': text,
-                  });
-                },
-                icon: const Icon(Icons.send_rounded),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  /// Screen 1 & 8: Onboarding Role Select + Bilingual Switcher & Profile
-  Widget _buildProfileAndRoleSelect(bool isAr) {
-    final role = ref.watch(userRoleProvider);
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: DaryxColors.darkCharcoal,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: DaryxColors.warmGold),
-          ),
+  void _openPropertyDetailSheet(bool isAr, DaryxProperty prop) {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: DaryxColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          left: 20,
+          right: 20,
+          top: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: SingleChildScrollView(
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const DaryxBrandLockup(reversed: true, size: 42),
-              const SizedBox(height: 12),
               Text(
-                isAr
-                    ? 'العقار برؤية معمارية واضحة.'
-                    : 'Where Architecture Meets Clarity.',
+                _formatPrice(prop.priceEgp, isAr),
                 style: const TextStyle(
-                  color: DaryxColors.opticWhite,
-                  fontSize: 18,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: DaryxColors.teal,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                isAr ? prop.titleAr : prop.titleEn,
+                style: const TextStyle(
+                  fontSize: 17,
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              const SizedBox(height: 8),
+              Text(
+                isAr ? prop.descriptionAr : prop.descriptionEn,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: DaryxColors.secondaryText,
+                ),
+              ),
               const SizedBox(height: 16),
-              SegmentedButton<String>(
-                segments: [
-                  ButtonSegment(
-                    value: 'buyer',
-                    label: Text(isAr ? 'مشتري / مستثمر' : 'Buyer / Investor'),
+              Text(
+                isAr ? 'احجز موعد معاينة مباشر' : 'Book a Live Viewing',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(
+                  hintText: isAr ? 'الاسم الكامل' : 'Full Name',
+                  filled: true,
+                  fillColor: DaryxColors.cream,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
                   ),
-                  ButtonSegment(
-                    value: 'broker',
-                    label: Text(isAr ? 'مستشار عقاري' : 'Verified Broker'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  hintText: isAr ? 'رقم الهاتف (+20...)' : 'Phone (+20...)',
+                  filled: true,
+                  fillColor: DaryxColors.cream,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
                   ),
-                ],
-                selected: {role},
-                onSelectionChanged: (s) =>
-                    ref.read(userRoleProvider.notifier).state = s.first,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: DaryxColors.teal,
+                    foregroundColor: DaryxColors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: () async {
+                    final user = Supabase.instance.client.auth.currentUser;
+                    final customerName = nameCtrl.text.trim().isNotEmpty
+                        ? nameCtrl.text.trim()
+                        : (user?.email?.split('@').first ?? 'Daryx Guest');
+                    final customerPhone = phoneCtrl.text.trim().isNotEmpty
+                        ? phoneCtrl.text.trim()
+                        : '+201000000000';
+
+                    await Supabase.instance.client.from('leads').insert({
+                      'property_id': prop.id,
+                      'broker_id': prop.brokerId,
+                      'name': customerName,
+                      'phone': customerPhone,
+                      'email': user?.email,
+                      'inquiry_type': 'viewing',
+                      'stage': 'new',
+                      'source': 'mobile_flutter',
+                      'message': 'Mobile viewing request for ${prop.titleEn}',
+                    });
+
+                    await Supabase.instance.client.from('appointments').insert({
+                      'property_id': prop.id,
+                      'customer_id': user?.id,
+                      'customer_name': customerName,
+                      'customer_email': user?.email ?? 'guest@daryx.eg',
+                      'customer_phone': customerPhone,
+                      'scheduled_at': DateTime.now()
+                          .add(const Duration(days: 2))
+                          .toIso8601String(),
+                      'status': 'requested',
+                      'location_note': prop.titleEn,
+                    });
+
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _showSnack(
+                      isAr
+                          ? 'تم إرسال طلب المعاينة وتحديث جدولك!'
+                          : 'Viewing booked & synced to Activity!',
+                    );
+                  },
+                  child: Text(
+                    isAr ? 'تأكيد طلب المعاينة' : 'Confirm Viewing Request',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
               ),
             ],
           ),
         ),
-      ],
+      ),
+    );
+  }
+
+  // ==================== TAB 2: SAVED (HOMES + SEARCH ALERTS) ====================
+  Widget _buildSavedTab(
+    bool isAr,
+    AsyncValue<List<DaryxProperty>> propsAsync,
+  ) {
+    final favorites = ref.watch(favoritesProvider);
+    final searchesAsync = ref.watch(liveSavedSearchesStreamProvider);
+
+    return Scaffold(
+      backgroundColor: DaryxColors.cream,
+      appBar: AppBar(
+        title: Text(isAr ? 'المحفوظات والتنبيهات' : 'Saved & Alerts'),
+        flexibleSpace:
+            Container(decoration: const BoxDecoration(gradient: DaryxColors.heroGradient)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            isAr ? 'العقارات المحفوظة' : 'Saved Residences',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          propsAsync.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (e, _) => Text('$e'),
+            data: (all) {
+              final savedProps =
+                  all.where((p) => favorites.contains(p.id)).toList();
+              if (savedProps.isEmpty) {
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      isAr
+                          ? 'اضغط على القلب في أي وحدة لحفظها هنا ومزامنتها مع الموقع.'
+                          : 'Tap the heart on any residence to sync it across Web & Mobile.',
+                      style: const TextStyle(color: DaryxColors.secondaryText),
+                    ),
+                  ),
+                );
+              }
+              return Column(
+                children: savedProps
+                    .map((p) => Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _buildPropertyCard(isAr, p, favorites),
+                        ))
+                    .toList(),
+              );
+            },
+          ),
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                isAr ? 'تنبيهات البحث' : 'Saved Search Alerts',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  final user = Supabase.instance.client.auth.currentUser;
+                  await Supabase.instance.client.from('saved_searches').insert({
+                    'user_id': user?.id,
+                    'user_email': user?.email ?? 'buyer@daryx.eg',
+                    'name': isAr ? 'فيلات القاهرة الجديدة' : 'New Cairo Villas',
+                    'mode': 'buy',
+                    'city': 'New Cairo',
+                    'alert_frequency': 'daily',
+                  });
+                  _showSnack(isAr ? 'تم إنشاء تنبيه بحث جديد' : 'Search alert created');
+                },
+                icon: const Icon(Icons.add, size: 18),
+                label: Text(isAr ? 'تنبيه جديد' : 'New Alert'),
+              ),
+            ],
+          ),
+          searchesAsync.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (e, _) => Text('$e'),
+            data: (rows) => Column(
+              children: rows.map((s) {
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    leading: const Icon(Icons.notifications_active_outlined,
+                        color: DaryxColors.teal),
+                    title: Text(
+                      (s['name'] ?? 'Saved Search').toString(),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      '${s['city'] ?? 'Egypt'} · ${s['alert_frequency'] ?? 'daily'}',
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline,
+                          color: DaryxColors.error),
+                      onPressed: () async {
+                        await Supabase.instance.client
+                            .from('saved_searches')
+                            .delete()
+                            .eq('id', s['id']);
+                        _showSnack(isAr ? 'تم حذف التنبيه' : 'Alert removed');
+                      },
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==================== TAB 3: ACTIVITY (LIVE VIEWINGS) ====================
+  Widget _buildActivityTab(bool isAr) {
+    final apptsAsync = ref.watch(liveAppointmentsStreamProvider);
+    return Scaffold(
+      backgroundColor: DaryxColors.cream,
+      appBar: AppBar(
+        title: Text(isAr ? 'النشاط ومواعيد المعاينة' : 'Activity & Viewings'),
+        flexibleSpace:
+            Container(decoration: const BoxDecoration(gradient: DaryxColors.heroGradient)),
+      ),
+      body: apptsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('$e')),
+        data: (appts) {
+          if (appts.isEmpty) {
+            return Center(
+              child: Text(
+                isAr ? 'لا توجد مواعيد معاينة بعد' : 'No viewing appointments yet',
+                style: const TextStyle(color: DaryxColors.secondaryText),
+              ),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: appts.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (_, i) {
+              final a = appts[i];
+              final status = (a['status'] ?? 'requested').toString();
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              (a['location_note'] ??
+                                      a['notes'] ??
+                                      'Property Viewing')
+                                  .toString(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                          Chip(
+                            label: Text(
+                              status.toUpperCase(),
+                              style: const TextStyle(
+                                color: DaryxColors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            backgroundColor: status == 'cancelled'
+                                ? DaryxColors.error
+                                : DaryxColors.teal,
+                          ),
+                        ],
+                      ),
+                      Text(
+                        (a['scheduled_at'] ?? '').toString(),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: DaryxColors.secondaryText,
+                        ),
+                      ),
+                      if (status != 'cancelled') ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            OutlinedButton(
+                              onPressed: () async {
+                                await Supabase.instance.client
+                                    .from('appointments')
+                                    .update({
+                                  'status': 'rescheduled',
+                                  'scheduled_at': DateTime.now()
+                                      .add(const Duration(days: 3))
+                                      .toIso8601String(),
+                                }).eq('id', a['id']);
+                                _showSnack(isAr ? 'تم تأجيل الموعد' : 'Viewing rescheduled');
+                              },
+                              child: Text(isAr ? 'تأجيل' : 'Reschedule'),
+                            ),
+                            const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: () async {
+                                await Supabase.instance.client
+                                    .from('appointments')
+                                    .update({'status': 'cancelled'})
+                                    .eq('id', a['id']);
+                                _showSnack(isAr ? 'تم إلغاء الموعد' : 'Viewing cancelled');
+                              },
+                              child: Text(
+                                isAr ? 'إلغاء' : 'Cancel',
+                                style: const TextStyle(color: DaryxColors.error),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  // ==================== TAB 4: INBOX (LIVE SUPABASE CHAT) ====================
+  Widget _buildInboxTab(bool isAr) {
+    final msgsAsync = ref.watch(liveInboxMessagesStreamProvider);
+    return Scaffold(
+      backgroundColor: DaryxColors.cream,
+      appBar: AppBar(
+        title: Text(isAr ? 'الرسائل والمستشارين' : 'Direct Inbox'),
+        flexibleSpace:
+            Container(decoration: const BoxDecoration(gradient: DaryxColors.heroGradient)),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: msgsAsync.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => Center(child: Text('$e')),
+              data: (msgs) => ListView.separated(
+                padding: const EdgeInsets.all(16),
+                reverse: true,
+                itemCount: msgs.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final m = msgs[i];
+                  final isBuyer = m['sender_role'] == 'buyer';
+                  return Align(
+                    alignment:
+                        isBuyer ? Alignment.centerRight : Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      decoration: BoxDecoration(
+                        gradient: isBuyer ? DaryxColors.tealGradient : null,
+                        color: isBuyer ? null : DaryxColors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: isBuyer
+                            ? null
+                            : Border.all(color: DaryxColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (m['sender_name'] ?? 'DARYX').toString(),
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: isBuyer
+                                  ? const Color(0xFF5EEAD4)
+                                  : DaryxColors.teal,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            (m['body'] ?? '').toString(),
+                            style: TextStyle(
+                              fontSize: 13,
+                              color:
+                                  isBuyer ? DaryxColors.white : DaryxColors.dark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(12),
+            color: DaryxColors.white,
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _chatCtrl,
+                    decoration: InputDecoration(
+                      hintText: isAr ? 'اكتب رسالتك...' : 'Write a message...',
+                      filled: true,
+                      fillColor: DaryxColors.cream,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filled(
+                  style: IconButton.styleFrom(
+                    backgroundColor: DaryxColors.teal,
+                    foregroundColor: DaryxColors.white,
+                  ),
+                  icon: const Icon(Icons.send_rounded),
+                  onPressed: () async {
+                    if (_chatCtrl.text.trim().isEmpty) return;
+                    final user = Supabase.instance.client.auth.currentUser;
+                    await Supabase.instance.client.from('messages').insert({
+                      'sender_name': user?.email?.split('@').first ?? 'Daryx Buyer',
+                      'sender_role': 'buyer',
+                      'body': _chatCtrl.text.trim(),
+                    });
+                    _chatCtrl.clear();
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==================== TAB 5: ME (CUSTOMER ACCOUNT & AUTH) ====================
+  Widget _buildMeTab(bool isAr) {
+    final user = Supabase.instance.client.auth.currentUser;
+    return Scaffold(
+      backgroundColor: DaryxColors.cream,
+      appBar: AppBar(
+        title: Text(isAr ? 'حسابي وإعداداتي' : 'My DARYX Account'),
+        flexibleSpace:
+            Container(decoration: const BoxDecoration(gradient: DaryxColors.heroGradient)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (user == null)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isAr ? 'تسجيل دخول العميل' : 'Customer Sign In',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      isAr
+                          ? 'سجل دخولك لمزامنة المحفوظات والمعاينات مع موقع داريكس.'
+                          : 'Sign in to sync your saved homes, viewings, and messages with DARYX Web.',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: DaryxColors.secondaryText,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _emailCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _passCtrl,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Password',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: DaryxColors.teal,
+                          foregroundColor: DaryxColors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        onPressed: _authBusy
+                            ? null
+                            : () async {
+                                setState(() => _authBusy = true);
+                                try {
+                                  await Supabase.instance.client.auth
+                                      .signInWithPassword(
+                                    email: _emailCtrl.text.trim(),
+                                    password: _passCtrl.text,
+                                  );
+                                  await ref
+                                      .read(favoritesProvider.notifier)
+                                      .syncFromSupabase();
+                                  _showSnack(isAr ? 'تم تسجيل الدخول بنجاح' : 'Signed in successfully');
+                                } catch (e) {
+                                  _showSnack('Auth error: $e');
+                                } finally {
+                                  if (mounted) setState(() => _authBusy = false);
+                                }
+                              },
+                        child: Text(
+                          _authBusy
+                              ? '...'
+                              : (isAr ? 'تسجيل الدخول' : 'Sign In'),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 24,
+                          backgroundColor: DaryxColors.teal,
+                          child: Icon(Icons.person, color: DaryxColors.white),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.email ?? 'Daryx Customer',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              Text(
+                                isAr ? 'حساب عميل DARYX' : 'DARYX Customer Account',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: DaryxColors.teal,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await Supabase.instance.client.auth.signOut();
+                        setState(() {});
+                        _showSnack(isAr ? 'تم تسجيل الخروج' : 'Signed out');
+                      },
+                      icon: const Icon(Icons.logout, color: DaryxColors.error),
+                      label: Text(
+                        isAr ? 'تسجيل الخروج' : 'Sign Out',
+                        style: const TextStyle(color: DaryxColors.error),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.language, color: DaryxColors.teal),
+              title: Text(isAr ? 'اللغة' : 'Language'),
+              subtitle: Text(isAr ? 'العربية (RTL)' : 'English (LTR)'),
+              trailing: Switch(
+                value: isAr,
+                activeThumbColor: DaryxColors.teal,
+                onChanged: (v) =>
+                    ref.read(localeProvider.notifier).state = v ? 'ar' : 'en',
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

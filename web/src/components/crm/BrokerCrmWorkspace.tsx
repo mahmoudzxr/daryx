@@ -446,29 +446,29 @@ export function BrokerCrmWorkspace({
   const selectedLead = leads.find((l) => l.id === selectedLeadId) ?? leads[0];
 
   return (
-    <div className="min-h-screen bg-[#F4F2E9] text-[#0C0E10] flex flex-col lg:flex-row">
-      {/* ================= DARK CHARCOAL SIDEBAR RAIL (#12191B) ================= */}
-      <aside className="w-full lg:w-72 bg-[#12191B] text-white border-b lg:border-b-0 lg:border-e border-[#222B2E] p-6 flex flex-col justify-between shrink-0">
+    <div className="min-h-screen bg-[#F7F4EC] text-[#0C0E10] flex flex-col lg:flex-row">
+      {/* ================= DARK CHARCOAL SIDEBAR RAIL (#0C1014) ================= */}
+      <aside className="w-full lg:w-72 bg-[#0C1014] text-white border-b lg:border-b-0 lg:border-e border-[#222B2E] p-6 flex flex-col justify-between shrink-0">
         <div className="space-y-8">
           <div className="flex items-center justify-between">
             <Link href={`/${locale}`}>
-              <DaryxLogo variant="reversed" size="sm" />
+              <DaryxLogo variant="dark" size="sm" />
             </Link>
             <Link
               href={locale === "ar" ? "/en/crm" : "/ar/crm"}
-              className="px-2.5 py-1 rounded-md bg-white/10 text-xs font-bold text-[#C59F53]"
+              className="px-2.5 py-1 rounded-md bg-white/10 text-xs font-bold text-[#0C6F6D]"
             >
               {dict.nav.switchLang}
             </Link>
           </div>
 
           {/* Live Realtime Pulse Status */}
-          <div className="p-3.5 rounded-xl bg-[#0B4A3A]/35 border border-[#0B4A3A] space-y-1">
-            <div className="flex items-center gap-2 text-xs font-extrabold text-[#C59F53]">
+          <div className="p-3.5 rounded-xl bg-[#054C4B]/35 border border-[#054C4B] space-y-1">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-[#0C6F6D]">
               <Radio className="w-3.5 h-3.5 animate-pulse" />
               <span>AQARLINK PRO • TENANT RLS</span>
             </div>
-            <div className="text-[11px] text-[#F4F2E9]/85">
+            <div className="text-[11px] text-[#F7F4EC]/85">
               {dict.crm.liveConnected}
             </div>
           </div>
@@ -503,11 +503,11 @@ export function BrokerCrmWorkspace({
                   onClick={() => setActiveTab(tab.id)}
                   className={`w-full px-4 py-3 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-3 transition-all cursor-pointer ${
                     active
-                      ? "bg-[#0B4A3A] text-white border border-[#C59F53]/40 shadow-md"
-                      : "text-[#F4F2E9]/75 hover:bg-white/5 hover:text-white"
+                      ? "bg-[#054C4B] text-white border border-[#0C6F6D]/40 shadow-md"
+                      : "text-[#F7F4EC]/75 hover:bg-white/5 hover:text-white"
                   }`}
                 >
-                  <Icon className="w-4 h-4 text-[#C59F53]" />
+                  <Icon className="w-4 h-4 text-[#0C6F6D]" />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -517,16 +517,16 @@ export function BrokerCrmWorkspace({
 
         {/* Advisor Info Footer */}
         <div className="hidden lg:block pt-6 border-t border-[#222B2E] space-y-3">
-          <div className="text-xs font-bold text-[#C59F53]">
+          <div className="text-xs font-bold text-[#0C6F6D]">
             Karim El-Mansoury • Super Broker
           </div>
-          <div className="text-[11px] text-[#F4F2E9]/65">
+          <div className="text-[11px] text-[#F7F4EC]/65">
             Daryx Private Advisory (License: EG-REA-2026-8841)
           </div>
           <div className="flex flex-col gap-1.5">
             <Link
               href={`/${locale}/intelligence`}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C59F53] hover:underline"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0C6F6D] hover:underline"
             >
               <BarChart3 className="w-3.5 h-3.5" />
               <span>
@@ -535,7 +535,7 @@ export function BrokerCrmWorkspace({
             </Link>
             <Link
               href={`/${locale}`}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-white hover:text-[#C59F53] transition-colors"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-white hover:text-[#0C6F6D] transition-colors"
             >
               <span>
                 {isAr ? "العودة لبوابة العقارات" : "Return to Public Portal"}
@@ -549,23 +549,23 @@ export function BrokerCrmWorkspace({
       {/* ================= MAIN CRM COMMAND WORKSPACE ================= */}
       <main className="flex-1 p-4 sm:p-8 lg:p-10 space-y-8 overflow-y-auto">
         {/* Top Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#E4E0D2]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#DDD9CF]">
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0B4A3A]">
-              <Sparkles className="w-3.5 h-3.5 text-[#C59F53]" />
+            <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#054C4B]">
+              <Sparkles className="w-3.5 h-3.5 text-[#0C6F6D]" />
               <span>{dict.crm.badge}</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#12191B] mt-1">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0C1014] mt-1">
               {dict.crm.title}
             </h1>
-            <p className="text-xs sm:text-sm text-[#4A5558] mt-0.5">
+            <p className="text-xs sm:text-sm text-[#626A68] mt-0.5">
               {dict.crm.subtitle}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             {realtimeNotice && (
-              <div className="px-3.5 py-2 rounded-xl bg-[#12191B] text-[#C59F53] text-xs font-bold border border-[#C59F53]">
+              <div className="px-3.5 py-2 rounded-xl bg-[#0C1014] text-[#0C6F6D] text-xs font-bold border border-[#0C6F6D]">
                 {realtimeNotice}
               </div>
             )}
@@ -579,79 +579,79 @@ export function BrokerCrmWorkspace({
                 );
                 setTimeout(() => setCsvValidationMsg(null), 4000);
               }}
-              className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#E4E0D2] text-[#12191B] border border-[#E4E0D2] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#DDD9CF] text-[#0C1014] border border-[#DDD9CF] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <FileSpreadsheet className="w-4 h-4 text-[#0B4A3A]" />
+              <FileSpreadsheet className="w-4 h-4 text-[#054C4B]" />
               <span>{isAr ? "استيراد CSV موثق" : "Validate CSV Import"}</span>
             </button>
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="px-4 py-2.5 rounded-xl bg-[#0B4A3A] hover:bg-[#08382B] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-sm cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-[#054C4B] hover:bg-[#08382B] text-white text-xs sm:text-sm font-bold inline-flex items-center gap-2 shadow-sm cursor-pointer"
             >
-              <Plus className="w-4 h-4 text-[#C59F53]" />
+              <Plus className="w-4 h-4 text-[#0C6F6D]" />
               <span>{dict.crm.addProperty}</span>
             </button>
           </div>
         </div>
 
         {csvValidationMsg && (
-          <div className="p-3.5 rounded-xl bg-[#E8F1EE] border border-[#0B4A3A] text-xs font-bold text-[#0B4A3A]">
+          <div className="p-3.5 rounded-xl bg-[#E8F1EE] border border-[#054C4B] text-xs font-bold text-[#054C4B]">
             {csvValidationMsg}
           </div>
         )}
 
         {/* 4 Executive KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="p-5 rounded-2xl bg-white border border-[#E4E0D2] shadow-sm space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-[#4A5558]">
+          <div className="p-5 rounded-2xl bg-white border border-[#DDD9CF] shadow-sm space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-[#626A68]">
               <span>{dict.crm.kpiPortfolio}</span>
-              <Building2 className="w-4 h-4 text-[#0B4A3A]" />
+              <Building2 className="w-4 h-4 text-[#054C4B]" />
             </div>
-            <div className="text-2xl font-extrabold text-[#12191B] tabular-nums">
+            <div className="text-2xl font-extrabold text-[#0C1014] tabular-nums">
               {formatCompactEGP(kpis.totalValue, locale)}
             </div>
-            <div className="text-xs font-semibold text-[#0B4A3A]">
+            <div className="text-xs font-semibold text-[#054C4B]">
               {kpis.publishedCount}{" "}
               {isAr ? "وحدة موثقة نشطة" : "Verified Units Active"}
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white border border-[#E4E0D2] shadow-sm space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-[#4A5558]">
+          <div className="p-5 rounded-2xl bg-white border border-[#DDD9CF] shadow-sm space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-[#626A68]">
               <span>{dict.crm.kpiViews}</span>
-              <Eye className="w-4 h-4 text-[#C59F53]" />
+              <Eye className="w-4 h-4 text-[#0C6F6D]" />
             </div>
-            <div className="text-2xl font-extrabold text-[#12191B] tabular-nums">
+            <div className="text-2xl font-extrabold text-[#0C1014] tabular-nums">
               {kpis.totalViews.toLocaleString()}
             </div>
-            <div className="text-xs font-semibold text-[#0B4A3A]">
+            <div className="text-xs font-semibold text-[#054C4B]">
               Avg. Quality Score: 94/100
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white border border-[#E4E0D2] shadow-sm space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-[#4A5558]">
+          <div className="p-5 rounded-2xl bg-white border border-[#DDD9CF] shadow-sm space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-[#626A68]">
               <span>{dict.crm.kpiLeads}</span>
-              <Users className="w-4 h-4 text-[#0B4A3A]" />
+              <Users className="w-4 h-4 text-[#054C4B]" />
             </div>
-            <div className="text-2xl font-extrabold text-[#12191B] tabular-nums">
+            <div className="text-2xl font-extrabold text-[#0C1014] tabular-nums">
               {kpis.totalLeads}
             </div>
-            <div className="text-xs font-semibold text-[#C59F53]">
+            <div className="text-xs font-semibold text-[#0C6F6D]">
               Explainable Lead Scoring Active
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white border border-[#E4E0D2] shadow-sm space-y-2">
-            <div className="flex items-center justify-between text-xs font-bold text-[#4A5558]">
+          <div className="p-5 rounded-2xl bg-white border border-[#DDD9CF] shadow-sm space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold text-[#626A68]">
               <span>{dict.crm.kpiConversion}</span>
-              <TrendingUp className="w-4 h-4 text-[#0B4A3A]" />
+              <TrendingUp className="w-4 h-4 text-[#054C4B]" />
             </div>
-            <div className="text-2xl font-extrabold text-[#0B4A3A] tabular-nums">
+            <div className="text-2xl font-extrabold text-[#054C4B] tabular-nums">
               {kpis.conversion}%
             </div>
-            <div className="text-xs font-semibold text-[#4A5558]">
+            <div className="text-xs font-semibold text-[#626A68]">
               {isAr ? "متوسط زمن الاستجابة ٤ دقائق" : "Median First Response: 4m"}
             </div>
           </div>
@@ -665,13 +665,13 @@ export function BrokerCrmWorkspace({
               return (
                 <div
                   key={stage}
-                  className="bg-white rounded-2xl border border-[#E4E0D2] p-4 flex flex-col gap-3 min-h-[440px]"
+                  className="bg-white rounded-2xl border border-[#DDD9CF] p-4 flex flex-col gap-3 min-h-[440px]"
                 >
-                  <div className="flex items-center justify-between pb-3 border-b border-[#E4E0D2]">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#12191B]">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#DDD9CF]">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#0C1014]">
                       {dict.crm.stages[stage]}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-[#12191B] text-[#C59F53] text-xs font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-[#0C1014] text-[#0C6F6D] text-xs font-bold">
                       {stageLeads.length}
                     </span>
                   </div>
@@ -687,14 +687,14 @@ export function BrokerCrmWorkspace({
                       return (
                         <div
                           key={lead.id}
-                          className="p-3.5 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] space-y-2.5 hover:border-[#0B4A3A] transition-colors"
+                          className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] space-y-2.5 hover:border-[#054C4B] transition-colors"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <div className="font-extrabold text-sm text-[#12191B]">
+                              <div className="font-extrabold text-sm text-[#0C1014]">
                                 {lead.name}
                               </div>
-                              <div className="text-xs text-[#0B4A3A] font-bold">
+                              <div className="text-xs text-[#054C4B] font-bold">
                                 {lead.phone}
                               </div>
                             </div>
@@ -702,22 +702,22 @@ export function BrokerCrmWorkspace({
                               <span
                                 className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
                                   lead.source === "mobile"
-                                    ? "bg-[#0B4A3A] text-white"
-                                    : "bg-[#12191B] text-[#C59F53]"
+                                    ? "bg-[#054C4B] text-white"
+                                    : "bg-[#0C1014] text-[#0C6F6D]"
                                 }`}
                               >
                                 {lead.source === "mobile"
                                   ? "Flutter App"
                                   : "Web Portal"}
                               </span>
-                              <span className="px-2 py-0.5 rounded-full bg-[#F7F1E2] border border-[#C59F53] text-[#12191B] text-[10px] font-extrabold tabular-nums">
+                              <span className="px-2 py-0.5 rounded-full bg-[#F7F1E2] border border-[#0C6F6D] text-[#0C1014] text-[10px] font-extrabold tabular-nums">
                                 Score: {score}/100
                               </span>
                             </div>
                           </div>
 
                           {lead.property && (
-                            <div className="text-xs font-bold text-[#12191B] bg-white px-2.5 py-1.5 rounded-lg border border-[#E4E0D2] truncate">
+                            <div className="text-xs font-bold text-[#0C1014] bg-white px-2.5 py-1.5 rounded-lg border border-[#DDD9CF] truncate">
                               {isAr
                                 ? lead.property.title_ar
                                 : lead.property.title_en}
@@ -725,8 +725,8 @@ export function BrokerCrmWorkspace({
                           )}
 
                           {/* Section 4.3: Transparent Lead Score Reasons */}
-                          <div className="p-2 rounded-lg bg-white/80 border border-[#E4E0D2] space-y-1">
-                            <div className="text-[10px] font-extrabold uppercase text-[#4A5558]">
+                          <div className="p-2 rounded-lg bg-white/80 border border-[#DDD9CF] space-y-1">
+                            <div className="text-[10px] font-extrabold uppercase text-[#626A68]">
                               {isAr
                                 ? "أسباب تقييم العميل (استرشادي):"
                                 : "Explainable Priority Signals:"}
@@ -734,7 +734,7 @@ export function BrokerCrmWorkspace({
                             {reasons.slice(0, 2).map((reason, idx) => (
                               <div
                                 key={idx}
-                                className="text-[11px] text-[#0B4A3A] font-semibold flex items-center gap-1"
+                                className="text-[11px] text-[#054C4B] font-semibold flex items-center gap-1"
                               >
                                 <span>•</span>
                                 <span>{reason}</span>
@@ -743,13 +743,13 @@ export function BrokerCrmWorkspace({
                           </div>
 
                           {lead.message && (
-                            <p className="text-xs text-[#4A5558] line-clamp-2">
+                            <p className="text-xs text-[#626A68] line-clamp-2">
                               {lead.message}
                             </p>
                           )}
 
                           {/* Stage Move + Open Live Chat Buttons */}
-                          <div className="pt-2 border-t border-[#E4E0D2] flex items-center justify-between gap-1.5">
+                          <div className="pt-2 border-t border-[#DDD9CF] flex items-center justify-between gap-1.5">
                             <select
                               value={lead.stage}
                               onChange={(e) =>
@@ -758,7 +758,7 @@ export function BrokerCrmWorkspace({
                                   e.target.value as LeadStage
                                 )
                               }
-                              className="px-2 py-1 rounded-lg bg-white border border-[#E4E0D2] text-[11px] font-bold text-[#12191B]"
+                              className="px-2 py-1 rounded-lg bg-white border border-[#DDD9CF] text-[11px] font-bold text-[#0C1014]"
                             >
                               {STAGES.map((s) => (
                                 <option key={s} value={s}>
@@ -773,7 +773,7 @@ export function BrokerCrmWorkspace({
                                 setSelectedLeadId(lead.id);
                                 setActiveTab("chat");
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-[#12191B] text-[#C59F53] text-[11px] font-bold hover:bg-[#0B4A3A] hover:text-white transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-lg bg-[#0C1014] text-[#0C6F6D] text-[11px] font-bold hover:bg-[#054C4B] hover:text-white transition-colors cursor-pointer"
                             >
                               {isAr ? "محادثة" : "Chat →"}
                             </button>
@@ -790,10 +790,10 @@ export function BrokerCrmWorkspace({
 
         {/* ================= TAB 2: LISTINGS MANAGER (VERIFICATION, FRESHNESS & CRUD) ================= */}
         {activeTab === "listings" && (
-          <div className="bg-white rounded-2xl border border-[#E4E0D2] overflow-hidden shadow-sm">
+          <div className="bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-xs sm:text-sm">
-                <thead className="bg-[#12191B] text-white text-xs uppercase">
+                <thead className="bg-[#0C1014] text-white text-xs uppercase">
                   <tr>
                     <th className="py-3.5 px-4 text-start">
                       {isAr ? "الوحدة العقارية" : "Residence & Quality"}
@@ -812,7 +812,7 @@ export function BrokerCrmWorkspace({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4E0D2]">
+                <tbody className="divide-y divide-[#DDD9CF]">
                   {properties.map((prop) => {
                     const verMeta = getVerificationBadgeMeta(
                       (prop.verification_level as VerificationLevel) ??
@@ -820,25 +820,25 @@ export function BrokerCrmWorkspace({
                       locale
                     );
                     return (
-                      <tr key={prop.id} className="hover:bg-[#F4F2E9]/50">
-                        <td className="py-3.5 px-4 font-bold text-[#12191B]">
+                      <tr key={prop.id} className="hover:bg-[#F7F4EC]/50">
+                        <td className="py-3.5 px-4 font-bold text-[#0C1014]">
                           <Link
                             href={`/${locale}/properties/${prop.slug}`}
-                            className="hover:text-[#0B4A3A] hover:underline"
+                            className="hover:text-[#054C4B] hover:underline"
                           >
                             {isAr ? prop.title_ar : prop.title_en}
                           </Link>
-                          <span className="block text-xs text-[#4A5558] font-normal">
+                          <span className="block text-xs text-[#626A68] font-normal">
                             {isAr ? prop.city_ar : prop.city} • {prop.area_sqm}{" "}
                             m² • Quality: {prop.quality_score ?? 94}/100
                           </span>
                         </td>
                         <td className="py-3.5 px-4">
-                          <span className="px-2.5 py-1 rounded-full bg-[#E8F1EE] text-[#0B4A3A] text-[11px] font-bold">
+                          <span className="px-2.5 py-1 rounded-full bg-[#E8F1EE] text-[#054C4B] text-[11px] font-bold">
                             {verMeta.label}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 font-extrabold text-[#0B4A3A] tabular-nums">
+                        <td className="py-3.5 px-4 font-extrabold text-[#054C4B] tabular-nums">
                           {formatEGP(prop.price_egp, locale)}
                         </td>
                         <td className="py-3.5 px-4">
@@ -847,7 +847,7 @@ export function BrokerCrmWorkspace({
                             onClick={() =>
                               reconfirmPropertyAvailability(prop.id)
                             }
-                            className="px-3 py-1.5 rounded-lg bg-[#F4F2E9] hover:bg-[#0B4A3A] hover:text-white text-[#12191B] border border-[#E4E0D2] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-[#F7F4EC] hover:bg-[#054C4B] hover:text-white text-[#0C1014] border border-[#DDD9CF] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                           >
                             <RefreshCw className="w-3.5 h-3.5" />
                             <span>
@@ -866,10 +866,10 @@ export function BrokerCrmWorkspace({
                             }
                             className={`px-3 py-1.5 rounded-lg text-xs font-extrabold border cursor-pointer ${
                               prop.status === "published"
-                                ? "bg-[#E8F1EE] text-[#0B4A3A] border-[#0B4A3A]"
+                                ? "bg-[#E8F1EE] text-[#054C4B] border-[#054C4B]"
                                 : prop.status === "sold"
-                                ? "bg-[#12191B] text-[#C59F53] border-[#C59F53]"
-                                : "bg-[#F4F2E9] text-[#4A5558] border-[#E4E0D2]"
+                                ? "bg-[#0C1014] text-[#0C6F6D] border-[#0C6F6D]"
+                                : "bg-[#F7F4EC] text-[#626A68] border-[#DDD9CF]"
                             }`}
                           >
                             <option value="published">PUBLISHED (Live)</option>
@@ -893,17 +893,17 @@ export function BrokerCrmWorkspace({
         {activeTab === "moderation" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Moderation Reports Queue */}
-            <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E4E0D2] p-6 space-y-4">
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-[#12191B] font-extrabold">
-                  <ShieldAlert className="w-5 h-5 text-[#C59F53]" />
+                <div className="flex items-center gap-2 text-[#0C1014] font-extrabold">
+                  <ShieldAlert className="w-5 h-5 text-[#0C6F6D]" />
                   <h3>
                     {isAr
                       ? "قائمة بلاغات الجودة وتكرار الإعلانات"
                       : "Listing Quality & Abuse Moderation Queue"}
                   </h3>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-[#12191B] text-[#C59F53] text-xs font-bold">
+                <span className="px-2.5 py-1 rounded-full bg-[#0C1014] text-[#0C6F6D] text-xs font-bold">
                   {reports.length} Reports
                 </span>
               </div>
@@ -912,22 +912,22 @@ export function BrokerCrmWorkspace({
                 {reports.map((rep) => (
                   <div
                     key={rep.id}
-                    className="p-4 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] space-y-2 text-xs"
+                    className="p-4 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] space-y-2 text-xs"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-[#12191B]">
+                      <span className="font-extrabold text-[#0C1014]">
                         {rep.property_title} •{" "}
-                        <span className="text-[#0B4A3A] uppercase">
+                        <span className="text-[#054C4B] uppercase">
                           {rep.report_type.replace("_", " ")}
                         </span>
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-[#12191B] text-[#C59F53] font-bold uppercase text-[10px]">
+                      <span className="px-2 py-0.5 rounded bg-[#0C1014] text-[#0C6F6D] font-bold uppercase text-[10px]">
                         {rep.moderation_status}
                       </span>
                     </div>
-                    <p className="text-[#4A5558]">{rep.notes}</p>
-                    <div className="flex items-center justify-between pt-2 border-t border-[#E4E0D2]">
-                      <span className="text-[11px] text-[#4A5558]">
+                    <p className="text-[#626A68]">{rep.notes}</p>
+                    <div className="flex items-center justify-between pt-2 border-t border-[#DDD9CF]">
+                      <span className="text-[11px] text-[#626A68]">
                         Reporter: {rep.reporter_contact || "Anonymous Visitor"}
                       </span>
                       <div className="flex gap-2">
@@ -936,7 +936,7 @@ export function BrokerCrmWorkspace({
                           onClick={() =>
                             resolveModerationReport(rep.id, "resolved_updated")
                           }
-                          className="px-3 py-1 rounded-lg bg-[#0B4A3A] text-white font-bold cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-[#054C4B] text-white font-bold cursor-pointer"
                         >
                           {isAr ? "تأكيد التصحيح" : "Verify & Resolve"}
                         </button>
@@ -945,7 +945,7 @@ export function BrokerCrmWorkspace({
                           onClick={() =>
                             resolveModerationReport(rep.id, "dismissed")
                           }
-                          className="px-3 py-1 rounded-lg bg-white border border-[#E4E0D2] text-[#4A5558] font-bold cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-white border border-[#DDD9CF] text-[#626A68] font-bold cursor-pointer"
                         >
                           {isAr ? "حفظ" : "Dismiss"}
                         </button>
@@ -957,9 +957,9 @@ export function BrokerCrmWorkspace({
             </div>
 
             {/* Tenant-Isolated Agencies & SLA Monitor */}
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E4E0D2] p-6 space-y-4">
-              <div className="flex items-center gap-2 text-[#12191B] font-extrabold">
-                <Clock className="w-5 h-5 text-[#0B4A3A]" />
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4">
+              <div className="flex items-center gap-2 text-[#0C1014] font-extrabold">
+                <Clock className="w-5 h-5 text-[#054C4B]" />
                 <h3>
                   {isAr
                     ? "الوكالات العقارية الموثقة وعزل البيانات (Multi-Tenant)"
@@ -971,21 +971,21 @@ export function BrokerCrmWorkspace({
                 {agencies.map((ag) => (
                   <div
                     key={ag.id}
-                    className="p-4 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] space-y-1.5 text-xs"
+                    className="p-4 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] space-y-1.5 text-xs"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-sm text-[#12191B]">
+                      <span className="font-extrabold text-sm text-[#0C1014]">
                         {isAr ? ag.name_ar : ag.name_en}
                       </span>
-                      <span className="px-2 py-0.5 rounded bg-[#0B4A3A] text-white font-bold uppercase text-[10px]">
+                      <span className="px-2 py-0.5 rounded bg-[#054C4B] text-white font-bold uppercase text-[10px]">
                         {ag.tier.replace("_", " ")}
                       </span>
                     </div>
-                    <div className="text-[#4A5558]">
+                    <div className="text-[#626A68]">
                       License: <code>{ag.license_number}</code> • Country:{" "}
                       {ag.country_code}
                     </div>
-                    <div className="flex items-center justify-between pt-1 text-[#0B4A3A] font-bold">
+                    <div className="flex items-center justify-between pt-1 text-[#054C4B] font-bold">
                       <span>Median Response: {ag.median_response_minutes}m</span>
                       <span>Active Seats: {ag.active_seats}</span>
                     </div>
@@ -998,9 +998,9 @@ export function BrokerCrmWorkspace({
 
         {/* ================= TAB 4: LIVE BUYER <-> BROKER CHAT ================= */}
         {activeTab === "chat" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-white rounded-2xl border border-[#E4E0D2] overflow-hidden min-h-[520px]">
-            <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-e border-[#E4E0D2] p-4 space-y-2 bg-[#F4F2E9]/50">
-              <div className="text-xs font-extrabold uppercase tracking-wider text-[#4A5558] px-2 pb-2">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden min-h-[520px]">
+            <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-e border-[#DDD9CF] p-4 space-y-2 bg-[#F7F4EC]/50">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-[#626A68] px-2 pb-2">
                 {isAr ? "محادثات العملاء النشطة" : "Active Buyer Threads"}
               </div>
               {leads.map((l) => (
@@ -1010,13 +1010,13 @@ export function BrokerCrmWorkspace({
                   onClick={() => setSelectedLeadId(l.id)}
                   className={`w-full text-start p-3 rounded-xl border transition-all cursor-pointer ${
                     selectedLead?.id === l.id
-                      ? "bg-[#12191B] text-white border-[#12191B]"
-                      : "bg-white text-[#12191B] border-[#E4E0D2] hover:border-[#0B4A3A]"
+                      ? "bg-[#0C1014] text-white border-[#0C1014]"
+                      : "bg-white text-[#0C1014] border-[#DDD9CF] hover:border-[#054C4B]"
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-sm">{l.name}</span>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-[#0B4A3A] text-white font-bold">
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-[#054C4B] text-white font-bold">
                       {l.source}
                     </span>
                   </div>
@@ -1030,24 +1030,24 @@ export function BrokerCrmWorkspace({
             <div className="lg:col-span-8 flex flex-col justify-between p-6">
               {selectedLead ? (
                 <>
-                  <div className="pb-4 border-b border-[#E4E0D2] flex items-center justify-between">
+                  <div className="pb-4 border-b border-[#DDD9CF] flex items-center justify-between">
                     <div>
-                      <h3 className="font-extrabold text-base text-[#12191B]">
+                      <h3 className="font-extrabold text-base text-[#0C1014]">
                         {selectedLead.name} ({selectedLead.phone})
                       </h3>
-                      <p className="text-xs text-[#0B4A3A] font-semibold">
+                      <p className="text-xs text-[#054C4B] font-semibold">
                         Channel: messages:lead_id=eq.
                         {selectedLead.id.slice(0, 8)}...
                       </p>
                     </div>
-                    <span className="px-3 py-1 rounded-full bg-[#E8F1EE] text-[#0B4A3A] text-xs font-bold">
+                    <span className="px-3 py-1 rounded-full bg-[#E8F1EE] text-[#054C4B] text-xs font-bold">
                       Web ↔ Flutter Live
                     </span>
                   </div>
 
                   <div className="my-4 space-y-3 max-h-[320px] overflow-y-auto pe-2">
                     {messages.length === 0 ? (
-                      <p className="text-xs text-[#4A5558] py-8 text-center">
+                      <p className="text-xs text-[#626A68] py-8 text-center">
                         {isAr
                           ? "ابدأ المحادثة الفورية مع العميل..."
                           : "Start a real-time conversation with this buyer..."}
@@ -1065,8 +1065,8 @@ export function BrokerCrmWorkspace({
                             <div
                               className={`max-w-md px-4 py-2.5 rounded-2xl text-xs sm:text-sm ${
                                 isBroker
-                                  ? "bg-[#0B4A3A] text-white"
-                                  : "bg-[#F4F2E9] text-[#12191B] border border-[#E4E0D2]"
+                                  ? "bg-[#054C4B] text-white"
+                                  : "bg-[#F7F4EC] text-[#0C1014] border border-[#DDD9CF]"
                               }`}
                             >
                               <div className="text-[10px] font-bold opacity-75 mb-0.5">
@@ -1082,7 +1082,7 @@ export function BrokerCrmWorkspace({
 
                   <form
                     onSubmit={handleSendMessage}
-                    className="flex gap-2 pt-3 border-t border-[#E4E0D2]"
+                    className="flex gap-2 pt-3 border-t border-[#DDD9CF]"
                   >
                     <input
                       type="text"
@@ -1093,11 +1093,11 @@ export function BrokerCrmWorkspace({
                           ? "اكتب رسالة فورية للعميل..."
                           : "Send instant message to buyer's Flutter app / Web..."
                       }
-                      className="flex-1 px-4 py-2.5 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-sm focus:outline-none focus:border-[#0B4A3A]"
+                      className="flex-1 px-4 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-sm focus:outline-none focus:border-[#054C4B]"
                     />
                     <button
                       type="submit"
-                      className="px-5 py-2.5 rounded-xl bg-[#12191B] hover:bg-[#0B4A3A] text-[#C59F53] hover:text-white font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="px-5 py-2.5 rounded-xl bg-[#0C1014] hover:bg-[#054C4B] text-[#0C6F6D] hover:text-white font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>{isAr ? "إرسال" : "Send"}</span>
@@ -1112,12 +1112,12 @@ export function BrokerCrmWorkspace({
         {/* ================= TAB 5: SEO, SITEMAP & GOOGLE SEARCH CONSOLE ================= */}
         {activeTab === "seo" && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-white rounded-2xl border border-[#E4E0D2] p-6 space-y-4">
-              <div className="flex items-center gap-2.5 text-[#0B4A3A] font-extrabold">
+            <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4">
+              <div className="flex items-center gap-2.5 text-[#054C4B] font-extrabold">
                 <Globe className="w-5 h-5" />
                 <h3>Bilingual Dynamic Sitemap & Robots</h3>
               </div>
-              <p className="text-xs text-[#4A5558] leading-relaxed">
+              <p className="text-xs text-[#626A68] leading-relaxed">
                 Auto-generates localized <code>/en/properties/[slug]</code>,{" "}
                 <code>/ar/properties/[slug]</code>, and{" "}
                 <code>/[locale]/intelligence</code> URLs with{" "}
@@ -1128,42 +1128,42 @@ export function BrokerCrmWorkspace({
                 <Link
                   href="/sitemap.xml"
                   target="_blank"
-                  className="px-4 py-2 rounded-xl bg-[#12191B] text-[#C59F53] text-xs font-bold"
+                  className="px-4 py-2 rounded-xl bg-[#0C1014] text-[#0C6F6D] text-xs font-bold"
                 >
                   Inspect /sitemap.xml →
                 </Link>
                 <Link
                   href="/robots.txt"
                   target="_blank"
-                  className="px-4 py-2 rounded-xl bg-[#F4F2E9] text-[#12191B] border border-[#E4E0D2] text-xs font-bold"
+                  className="px-4 py-2 rounded-xl bg-[#F7F4EC] text-[#0C1014] border border-[#DDD9CF] text-xs font-bold"
                 >
                   Inspect /robots.txt →
                 </Link>
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-[#E4E0D2] p-6 space-y-4">
-              <div className="flex items-center gap-2.5 text-[#0B4A3A] font-extrabold">
+            <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4">
+              <div className="flex items-center gap-2.5 text-[#054C4B] font-extrabold">
                 <ShieldCheck className="w-5 h-5" />
                 <h3>Security Advisor & Launch Gate Verification</h3>
               </div>
-              <ul className="space-y-2 text-xs text-[#12191B]">
+              <ul className="space-y-2 text-xs text-[#0C1014]">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0B4A3A]" />
+                  <CheckCircle2 className="w-4 h-4 text-[#054C4B]" />
                   <span>
                     100% PostgreSQL RLS enabled across all 15 marketplace, CRM,
                     intelligence, and governance tables
                   </span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0B4A3A]" />
+                  <CheckCircle2 className="w-4 h-4 text-[#054C4B]" />
                   <span>
                     Internal <code>SECURITY DEFINER</code> trigger permissions
                     hardened (0 Supabase Security Advisor warnings)
                   </span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-[#0B4A3A]" />
+                  <CheckCircle2 className="w-4 h-4 text-[#054C4B]" />
                   <span>
                     Strict CSP, HSTS, X-Frame-Options: DENY, and nosniff headers
                     active
@@ -1178,15 +1178,15 @@ export function BrokerCrmWorkspace({
       {/* ================= MODAL: PUBLISH NEW RESIDENCE (WITH AI GOVERNANCE GATE) ================= */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-[#E4E0D2] max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E4E0D2]">
-              <h3 className="font-extrabold text-lg text-[#12191B]">
+          <div className="bg-white rounded-2xl border border-[#DDD9CF] max-w-xl w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-[#DDD9CF]">
+              <h3 className="font-extrabold text-lg text-[#0C1014]">
                 {dict.crm.addProperty}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="text-sm font-bold text-[#4A5558] cursor-pointer"
+                className="text-sm font-bold text-[#626A68] cursor-pointer"
               >
                 ✕
               </button>
@@ -1194,7 +1194,7 @@ export function BrokerCrmWorkspace({
 
             <form onSubmit={handleCreateProperty} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-[#4A5558] mb-1">
+                <label className="block text-xs font-bold text-[#626A68] mb-1">
                   Title (English) *
                 </label>
                 <input
@@ -1203,11 +1203,11 @@ export function BrokerCrmWorkspace({
                   value={newTitleEn}
                   onChange={(e) => setNewTitleEn(e.target.value)}
                   placeholder="Signature Lagoon Villa — Mountain View"
-                  className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#4A5558] mb-1">
+                <label className="block text-xs font-bold text-[#626A68] mb-1">
                   العنوان (بالعربية)
                 </label>
                 <input
@@ -1215,18 +1215,18 @@ export function BrokerCrmWorkspace({
                   value={newTitleAr}
                   onChange={(e) => setNewTitleAr(e.target.value)}
                   placeholder="فيلا لاجون سيجنتشر — ماونتن فيو"
-                  className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-sm"
+                  className="w-full px-3 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-sm"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-[#4A5558] mb-1">
+                  <label className="block text-xs font-bold text-[#626A68] mb-1">
                     City
                   </label>
                   <select
                     value={newCity}
                     onChange={(e) => setNewCity(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-sm"
+                    className="w-full px-3 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-sm"
                   >
                     <option value="New Cairo">New Cairo</option>
                     <option value="Sheikh Zayed">Sheikh Zayed</option>
@@ -1237,13 +1237,13 @@ export function BrokerCrmWorkspace({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-[#4A5558] mb-1">
+                  <label className="block text-xs font-bold text-[#626A68] mb-1">
                     Architectural Type
                   </label>
                   <select
                     value={newType}
                     onChange={(e) => setNewType(e.target.value as PropertyType)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-sm"
+                    className="w-full px-3 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-sm"
                   >
                     <option value="villa">Villa</option>
                     <option value="penthouse">Penthouse</option>
@@ -1256,56 +1256,56 @@ export function BrokerCrmWorkspace({
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#4A5558]">
+                  <label className="block text-[11px] font-bold text-[#626A68]">
                     Price (EGP)
                   </label>
                   <input
                     type="number"
                     value={newPrice}
                     onChange={(e) => setNewPrice(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs"
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#4A5558]">
+                  <label className="block text-[11px] font-bold text-[#626A68]">
                     Area (m²)
                   </label>
                   <input
                     type="number"
                     value={newArea}
                     onChange={(e) => setNewArea(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs"
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#4A5558]">
+                  <label className="block text-[11px] font-bold text-[#626A68]">
                     Beds
                   </label>
                   <input
                     type="number"
                     value={newBeds}
                     onChange={(e) => setNewBeds(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs"
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#4A5558]">
+                  <label className="block text-[11px] font-bold text-[#626A68]">
                     Baths
                   </label>
                   <input
                     type="number"
                     value={newBaths}
                     onChange={(e) => setNewBaths(e.target.value)}
-                    className="w-full px-2.5 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs"
+                    className="w-full px-2.5 py-2 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs"
                   />
                 </div>
               </div>
 
               {/* Section 4.5: Grounded AI Description Assistant + Mandatory Human Approval */}
-              <div className="p-3.5 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] space-y-2.5">
+              <div className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-[#12191B] flex items-center gap-1.5">
-                    <Wand2 className="w-4 h-4 text-[#0B4A3A]" />
+                  <span className="text-xs font-extrabold text-[#0C1014] flex items-center gap-1.5">
+                    <Wand2 className="w-4 h-4 text-[#054C4B]" />
                     <span>
                       {isAr
                         ? "مساعد صياغة الوصف (من الحقول الموثقة فقط)"
@@ -1315,7 +1315,7 @@ export function BrokerCrmWorkspace({
                   <button
                     type="button"
                     onClick={generateGroundedAiDraft}
-                    className="px-3 py-1 rounded-lg bg-[#12191B] text-[#C59F53] text-xs font-bold cursor-pointer"
+                    className="px-3 py-1 rounded-lg bg-[#0C1014] text-[#0C6F6D] text-xs font-bold cursor-pointer"
                   >
                     {isAr ? "توليد مسودة AR/EN" : "Draft from Verified Fields"}
                   </button>
@@ -1326,23 +1326,23 @@ export function BrokerCrmWorkspace({
                   value={newDescEn}
                   onChange={(e) => setNewDescEn(e.target.value)}
                   placeholder="English architectural description..."
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#E4E0D2] text-xs"
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#DDD9CF] text-xs"
                 />
                 <textarea
                   rows={2}
                   value={newDescAr}
                   onChange={(e) => setNewDescAr(e.target.value)}
                   placeholder="الوصف المعماري بالعربية..."
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#E4E0D2] text-xs"
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#DDD9CF] text-xs"
                 />
 
                 {aiDraftGenerated && (
-                  <label className="flex items-center gap-2 text-xs font-bold text-[#0B4A3A] pt-1 cursor-pointer">
+                  <label className="flex items-center gap-2 text-xs font-bold text-[#054C4B] pt-1 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={humanApprovedAi}
                       onChange={(e) => setHumanApprovedAi(e.target.checked)}
-                      className="accent-[#0B4A3A]"
+                      className="accent-[#054C4B]"
                     />
                     <span>
                       {isAr
@@ -1356,7 +1356,7 @@ export function BrokerCrmWorkspace({
               <button
                 type="submit"
                 disabled={savingProp || (aiDraftGenerated && !humanApprovedAi)}
-                className="w-full py-3 rounded-xl bg-[#0B4A3A] text-white font-extrabold text-sm cursor-pointer disabled:opacity-50"
+                className="w-full py-3 rounded-xl bg-[#054C4B] text-white font-extrabold text-sm cursor-pointer disabled:opacity-50"
               >
                 {savingProp
                   ? "Publishing to Supabase..."

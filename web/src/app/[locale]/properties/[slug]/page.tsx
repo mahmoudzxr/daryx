@@ -190,7 +190,7 @@ export default async function PropertyDetailPage({
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F2E9] text-[#0C0E10]">
+    <div className="min-h-screen flex flex-col bg-[#F7F4EC] text-[#0C0E10]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -202,18 +202,18 @@ export default async function PropertyDetailPage({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
             href={`/${locale}#catalog`}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#12191B] hover:text-[#0B4A3A] transition-colors"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[#0C1014] hover:text-[#054C4B] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>{dict.detail.backToCatalog}</span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-white text-[#12191B] text-xs font-extrabold border border-[#E4E0D2]">
+            <span className="px-3 py-1 rounded-full bg-white text-[#0C1014] text-xs font-extrabold border border-[#DDD9CF]">
               {sourceLabel}
             </span>
             {property.compound && (
-              <span className="px-3 py-1 rounded-full bg-[#12191B] text-[#C59F53] text-xs font-extrabold border border-[#C59F53]/40">
+              <span className="px-3 py-1 rounded-full bg-[#0C1014] text-[#0C6F6D] text-xs font-extrabold border border-[#0C6F6D]/40">
                 {isAr ? property.compound.name_ar : property.compound.name_en} •{" "}
                 {isAr
                   ? property.compound.developer_ar
@@ -222,9 +222,9 @@ export default async function PropertyDetailPage({
             )}
             <span
               title={verBadge.whatWasChecked}
-              className="px-3 py-1 rounded-full bg-[#0B4A3A] text-white text-xs font-bold inline-flex items-center gap-1"
+              className="px-3 py-1 rounded-full bg-[#054C4B] text-white text-xs font-bold inline-flex items-center gap-1"
             >
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#C59F53]" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#0C6F6D]" />
               <span>{verBadge.label}</span>
             </span>
           </div>
@@ -235,7 +235,7 @@ export default async function PropertyDetailPage({
           <div
             className={`${
               mediaList.length > 1 ? "lg:col-span-8" : "lg:col-span-12"
-            } relative h-[360px] sm:h-[460px] bg-[#12191B] rounded-2xl overflow-hidden border border-[#E4E0D2]`}
+            } relative h-[360px] sm:h-[460px] bg-[#0C1014] rounded-2xl overflow-hidden border border-[#DDD9CF]`}
           >
             <Image
               src={mediaList[0].public_url}
@@ -252,7 +252,7 @@ export default async function PropertyDetailPage({
               {mediaList.slice(1, 3).map((img) => (
                 <div
                   key={img.id}
-                  className="relative h-[170px] sm:h-[222px] bg-[#12191B] rounded-2xl overflow-hidden border border-[#E4E0D2]"
+                  className="relative h-[170px] sm:h-[222px] bg-[#0C1014] rounded-2xl overflow-hidden border border-[#DDD9CF]"
                 >
                   <Image
                     src={img.public_url}
@@ -272,29 +272,29 @@ export default async function PropertyDetailPage({
           {/* Left 8 Columns */}
           <div className="lg:col-span-8 space-y-8">
             {/* Title, Price & Key Specs Card */}
-            <div className="bg-white rounded-2xl border border-[#E4E0D2] p-6 sm:p-8 shadow-sm space-y-6">
+            <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 sm:p-8 shadow-sm space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                 <div className="space-y-2">
-                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B4A3A]">
-                    <MapPin className="w-4 h-4 text-[#C59F53]" />
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#054C4B]">
+                    <MapPin className="w-4 h-4 text-[#0C6F6D]" />
                     <span>
                       {address ? `${address} — ` : ""}
                       {city}, {governorate}
                     </span>
                   </div>
-                  <h1 className="text-2xl sm:text-4xl font-extrabold text-[#12191B]">
+                  <h1 className="text-2xl sm:text-4xl font-extrabold text-[#0C1014]">
                     {title}
                   </h1>
                 </div>
 
                 <div className="sm:text-end shrink-0">
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#4A5558]">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#626A68]">
                     {isAr ? "سعر العرض المعلن (Asking Price)" : "Supplied Asking Price"}
                   </div>
-                  <div className="text-2xl sm:text-3xl font-extrabold text-[#0B4A3A] tabular-nums">
+                  <div className="text-2xl sm:text-3xl font-extrabold text-[#054C4B] tabular-nums">
                     {formatEGP(property.price_egp, locale)}
                   </div>
-                  <div className="text-xs text-[#4A5558] font-semibold mt-1 tabular-nums">
+                  <div className="text-xs text-[#626A68] font-semibold mt-1 tabular-nums">
                     {formatEGP(
                       Math.round(property.price_egp / property.area_sqm),
                       locale
@@ -305,71 +305,71 @@ export default async function PropertyDetailPage({
               </div>
 
               {/* 4 Architectural Pillar Metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-[#E4E0D2]">
-                <div className="p-3.5 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2]">
-                  <div className="text-xs text-[#4A5558] flex items-center gap-1.5">
-                    <Maximize2 className="w-3.5 h-3.5 text-[#C59F53]" />
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-[#DDD9CF]">
+                <div className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]">
+                  <div className="text-xs text-[#626A68] flex items-center gap-1.5">
+                    <Maximize2 className="w-3.5 h-3.5 text-[#0C6F6D]" />
                     <span>{isAr ? "المساحة البنائية" : "Built-up Area"}</span>
                   </div>
-                  <div className="text-lg font-extrabold text-[#12191B] mt-1 tabular-nums">
+                  <div className="text-lg font-extrabold text-[#0C1014] mt-1 tabular-nums">
                     {property.area_sqm} {dict.cards.sqm}
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2]">
-                  <div className="text-xs text-[#4A5558] flex items-center gap-1.5">
-                    <BedDouble className="w-3.5 h-3.5 text-[#0B4A3A]" />
+                <div className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]">
+                  <div className="text-xs text-[#626A68] flex items-center gap-1.5">
+                    <BedDouble className="w-3.5 h-3.5 text-[#054C4B]" />
                     <span>{dict.search.bedrooms}</span>
                   </div>
-                  <div className="text-lg font-extrabold text-[#12191B] mt-1">
+                  <div className="text-lg font-extrabold text-[#0C1014] mt-1">
                     {property.bedrooms} {dict.cards.beds}
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2]">
-                  <div className="text-xs text-[#4A5558] flex items-center gap-1.5">
-                    <Bath className="w-3.5 h-3.5 text-[#0B4A3A]" />
+                <div className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]">
+                  <div className="text-xs text-[#626A68] flex items-center gap-1.5">
+                    <Bath className="w-3.5 h-3.5 text-[#054C4B]" />
                     <span>{dict.cards.baths}</span>
                   </div>
-                  <div className="text-lg font-extrabold text-[#12191B] mt-1">
+                  <div className="text-lg font-extrabold text-[#0C1014] mt-1">
                     {property.bathrooms} {dict.cards.baths}
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2]">
-                  <div className="text-xs text-[#4A5558] flex items-center gap-1.5">
-                    <CalendarCheck2 className="w-3.5 h-3.5 text-[#C59F53]" />
+                <div className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF]">
+                  <div className="text-xs text-[#626A68] flex items-center gap-1.5">
+                    <CalendarCheck2 className="w-3.5 h-3.5 text-[#0C6F6D]" />
                     <span>{dict.cards.delivery}</span>
                   </div>
-                  <div className="text-lg font-extrabold text-[#12191B] mt-1">
+                  <div className="text-lg font-extrabold text-[#0C1014] mt-1">
                     {property.delivery_year || 2027} • {finishing}
                   </div>
                 </div>
               </div>
 
               {/* Narrative Description */}
-              <div className="space-y-3 pt-4 border-t border-[#E4E0D2]">
-                <h2 className="text-base font-extrabold text-[#12191B]">
+              <div className="space-y-3 pt-4 border-t border-[#DDD9CF]">
+                <h2 className="text-base font-extrabold text-[#0C1014]">
                   {dict.detail.architecturalOverview}
                 </h2>
-                <p className="text-sm sm:text-base text-[#4A5558] leading-relaxed">
+                <p className="text-sm sm:text-base text-[#626A68] leading-relaxed">
                   {description}
                 </p>
               </div>
 
               {/* Amenities Chips */}
               {property.amenities && property.amenities.length > 0 && (
-                <div className="space-y-3 pt-4 border-t border-[#E4E0D2]">
-                  <h3 className="text-sm font-extrabold text-[#12191B]">
+                <div className="space-y-3 pt-4 border-t border-[#DDD9CF]">
+                  <h3 className="text-sm font-extrabold text-[#0C1014]">
                     {dict.detail.amenitiesTitle}
                   </h3>
                   <div className="flex flex-wrap gap-2">
                     {property.amenities.map((amenity) => (
                       <span
                         key={amenity}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs font-bold text-[#12191B] inline-flex items-center gap-1.5"
+                        className="px-3.5 py-1.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs font-bold text-[#0C1014] inline-flex items-center gap-1.5"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-[#0B4A3A]" />
+                        <Sparkles className="w-3.5 h-3.5 text-[#054C4B]" />
                         <span>{amenity}</span>
                       </span>
                     ))}
@@ -396,19 +396,19 @@ export default async function PropertyDetailPage({
             />
 
             {/* Geospatial Map with Privacy Precision Policy */}
-            <div className="bg-white rounded-2xl border border-[#E4E0D2] p-6 space-y-4">
+            <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-lg font-extrabold text-[#12191B]">
+                  <h3 className="text-lg font-extrabold text-[#0C1014]">
                     {dict.detail.locationTitle}
                   </h3>
-                  <p className="text-xs text-[#4A5558]">
+                  <p className="text-xs text-[#626A68]">
                     {isAr
                       ? "سياسة الخصوصية المكانية: يتم عرض إحداثيات البوابة الرئيسية للكمبوند لحماية خصوصية الملاك."
                       : "Location Precision Policy: Coordinates reflect verified compound precinct without exposing private residence door numbers."}
                   </p>
                 </div>
-                <span className="text-xs font-mono text-[#4A5558]">
+                <span className="text-xs font-mono text-[#626A68]">
                   {property.lat.toFixed(4)}° N, {property.lng.toFixed(4)}° E
                 </span>
               </div>

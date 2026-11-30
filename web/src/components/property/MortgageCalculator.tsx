@@ -50,22 +50,22 @@ export function MortgageCalculator({
   }, [priceEgp, downPct, years, annualInterest]);
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E4E0D2] p-6 sm:p-7 shadow-sm space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E4E0D2]">
+    <div className="bg-white rounded-2xl border border-[#DDD9CF] p-6 sm:p-7 shadow-sm space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#DDD9CF]">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[#0B4A3A] text-[#C59F53] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#054C4B] text-[#0C6F6D] flex items-center justify-center shrink-0">
             <Calculator className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-lg font-extrabold text-[#12191B]">
+            <h3 className="text-lg font-extrabold text-[#0C1014]">
               {dict.detail.mortgageTitle}
             </h3>
-            <p className="text-xs text-[#4A5558]">
+            <p className="text-xs text-[#626A68]">
               {dict.detail.mortgageSubtitle}
             </p>
           </div>
         </div>
-        <span className="self-start sm:self-auto px-3 py-1 rounded-full bg-[#F7F1E2] border border-[#C59F53]/40 text-[#12191B] text-xs font-extrabold">
+        <span className="self-start sm:self-auto px-3 py-1 rounded-full bg-[#F7F1E2] border border-[#0C6F6D]/40 text-[#0C1014] text-xs font-extrabold">
           {annualInterest === 0
             ? isAr
               ? "٠٪ فوائد تقسيط المطور"
@@ -79,8 +79,8 @@ export function MortgageCalculator({
         {/* Down Payment Percentage */}
         <div className="space-y-2">
           <div className="flex justify-between text-xs font-bold">
-            <span className="text-[#4A5558]">{dict.detail.downPaymentPct}</span>
-            <span className="text-[#0B4A3A] tabular-nums">
+            <span className="text-[#626A68]">{dict.detail.downPaymentPct}</span>
+            <span className="text-[#054C4B] tabular-nums">
               {downPct}% ({formatEGP(calculation.downPayment, locale)})
             </span>
           </div>
@@ -91,9 +91,9 @@ export function MortgageCalculator({
             step={5}
             value={downPct}
             onChange={(e) => setDownPct(Number(e.target.value))}
-            className="w-full accent-[#0B4A3A] cursor-pointer"
+            className="w-full accent-[#054C4B] cursor-pointer"
           />
-          <div className="flex justify-between text-[11px] text-[#4A5558]">
+          <div className="flex justify-between text-[11px] text-[#626A68]">
             <span>5%</span>
             <span>10%</span>
             <span>25%</span>
@@ -104,8 +104,8 @@ export function MortgageCalculator({
         {/* Installment Tenure (Years) */}
         <div className="space-y-2">
           <div className="flex justify-between text-xs font-bold">
-            <span className="text-[#4A5558]">{dict.detail.tenureYears}</span>
-            <span className="text-[#0B4A3A] tabular-nums">
+            <span className="text-[#626A68]">{dict.detail.tenureYears}</span>
+            <span className="text-[#054C4B] tabular-nums">
               {years} {dict.cards.years} ({years * 4}{" "}
               {isAr ? "قسط ربع سنوي" : "Quarters"})
             </span>
@@ -117,9 +117,9 @@ export function MortgageCalculator({
             step={1}
             value={years}
             onChange={(e) => setYears(Number(e.target.value))}
-            className="w-full accent-[#0B4A3A] cursor-pointer"
+            className="w-full accent-[#054C4B] cursor-pointer"
           />
-          <div className="flex justify-between text-[11px] text-[#4A5558]">
+          <div className="flex justify-between text-[11px] text-[#626A68]">
             <span>1 Yr</span>
             <span>5 Yrs</span>
             <span>8 Yrs</span>
@@ -130,11 +130,11 @@ export function MortgageCalculator({
         {/* Annual Financing Rate */}
         <div className="space-y-2">
           <div className="flex justify-between text-xs font-bold">
-            <span className="text-[#4A5558] inline-flex items-center gap-1">
-              <Percent className="w-3.5 h-3.5 text-[#C59F53]" />
+            <span className="text-[#626A68] inline-flex items-center gap-1">
+              <Percent className="w-3.5 h-3.5 text-[#0C6F6D]" />
               <span>{dict.detail.interestRate}</span>
             </span>
-            <span className="text-[#12191B] tabular-nums">{annualInterest}%</span>
+            <span className="text-[#0C1014] tabular-nums">{annualInterest}%</span>
           </div>
           <input
             type="range"
@@ -143,9 +143,9 @@ export function MortgageCalculator({
             step={1}
             value={annualInterest}
             onChange={(e) => setAnnualInterest(Number(e.target.value))}
-            className="w-full accent-[#C59F53] cursor-pointer"
+            className="w-full accent-[#0C6F6D] cursor-pointer"
           />
-          <div className="flex justify-between text-[11px] text-[#4A5558]">
+          <div className="flex justify-between text-[11px] text-[#626A68]">
             <span>0% (Developer)</span>
             <span>8% (CBE Initiative)</span>
             <span>18%</span>
@@ -154,17 +154,17 @@ export function MortgageCalculator({
       </div>
 
       {/* Results Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-5 rounded-2xl bg-[#12191B] text-white border border-[#222B2E]">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-5 rounded-2xl bg-[#0C1014] text-white border border-[#222B2E]">
         <div>
-          <div className="text-xs text-[#F4F2E9]/70">
+          <div className="text-xs text-[#F7F4EC]/70">
             {dict.detail.monthlyInstallment}
           </div>
-          <div className="text-2xl font-extrabold text-[#C59F53] tabular-nums mt-1">
+          <div className="text-2xl font-extrabold text-[#0C6F6D] tabular-nums mt-1">
             {formatEGP(calculation.monthly, locale)}
           </div>
         </div>
         <div className="sm:border-s sm:border-[#222B2E] sm:ps-4">
-          <div className="text-xs text-[#F4F2E9]/70">
+          <div className="text-xs text-[#F7F4EC]/70">
             {dict.detail.quarterlyInstallment}
           </div>
           <div className="text-xl font-extrabold text-white tabular-nums mt-1">
@@ -172,10 +172,10 @@ export function MortgageCalculator({
           </div>
         </div>
         <div className="sm:border-s sm:border-[#222B2E] sm:ps-4">
-          <div className="text-xs text-[#F4F2E9]/70">
+          <div className="text-xs text-[#F7F4EC]/70">
             {dict.detail.loanPrincipal}
           </div>
-          <div className="text-xl font-extrabold text-[#F4F2E9] tabular-nums mt-1">
+          <div className="text-xl font-extrabold text-[#F7F4EC] tabular-nums mt-1">
             {formatEGP(calculation.principal, locale)}
           </div>
         </div>

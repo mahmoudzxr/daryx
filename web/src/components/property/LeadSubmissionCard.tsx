@@ -92,6 +92,26 @@ export function LeadSubmissionCard({
         throw new Error(error.message);
       }
 
+      // If this is a viewing request, also persist to public.appointments so it syncs with Customer Account & /pro Calendar
+      if (inquiryType === "viewing") {
+        const { data: authData } = await supabase.auth.getUser();
+        const scheduledAt = viewingDate
+          ? new Date(viewingDate).toISOString()
+          : new Date(Date.now() + 48 * 3600 * 1000).toISOString();
+        await supabase.from("appointments").insert({
+          property_id: propertyId,
+          customer_id: authData.user?.id ?? null,
+          supplier_id: brokerId,
+          customer_name: name.trim(),
+          customer_phone: phone.trim(),
+          scheduled_at: scheduledAt,
+          status: "requested",
+          notes:
+            message.trim() ||
+            `Viewing request for ${propertyTitle}`,
+        });
+      }
+
       setSubmitted(true);
       setName("");
       setPhone("");
@@ -111,10 +131,10 @@ export function LeadSubmissionCard({
   )}`;
 
   return (
-    <aside className="bg-[#12191B] text-white rounded-2xl border border-[#222B2E] p-6 shadow-2xl space-y-6">
+    <aside className="bg-[#0C1014] text-white rounded-2xl border border-[#222B2E] p-6 shadow-2xl space-y-6">
       {/* Broker Profile Header */}
       <div className="flex items-center gap-4 pb-5 border-b border-[#222B2E]">
-        <div className="relative w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#C59F53] shrink-0">
+        <div className="relative w-14 h-14 rounded-2xl overflow-hidden border-2 border-[#0C6F6D] shrink-0">
           <Image
             src={avatarUrl}
             alt={brokerName}
@@ -128,13 +148,13 @@ export function LeadSubmissionCard({
             <h3 className="font-extrabold text-base text-white truncate">
               {brokerName}
             </h3>
-            <CheckCircle2 className="w-4 h-4 text-[#C59F53] shrink-0" />
+            <CheckCircle2 className="w-4 h-4 text-[#0C6F6D] shrink-0" />
           </div>
-          <p className="text-xs text-[#C59F53] font-semibold truncate">
+          <p className="text-xs text-[#0C6F6D] font-semibold truncate">
             {agencyName}
           </p>
-          <div className="inline-flex items-center gap-1.5 mt-1 text-[11px] text-[#F4F2E9]/75">
-            <Radio className="w-3 h-3 text-[#0B4A3A] brightness-175" />
+          <div className="inline-flex items-center gap-1.5 mt-1 text-[11px] text-[#F7F4EC]/75">
+            <Radio className="w-3 h-3 text-[#054C4B] brightness-175" />
             <span>
               {broker?.years_experience ?? 11}{" "}
               {isAr ? "سنة خبرة • متصل الآن" : "Yrs Experience • Online"}
@@ -149,16 +169,16 @@ export function LeadSubmissionCard({
           href={whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="py-2.5 px-3 rounded-xl bg-[#0B4A3A] hover:bg-[#08382B] text-white text-xs font-bold flex items-center justify-center gap-2 border border-[#C59F53]/30 transition-colors"
+          className="py-2.5 px-3 rounded-xl bg-[#054C4B] hover:bg-[#08382B] text-white text-xs font-bold flex items-center justify-center gap-2 border border-[#0C6F6D]/30 transition-colors"
         >
-          <MessageCircle className="w-4 h-4 text-[#C59F53]" />
+          <MessageCircle className="w-4 h-4 text-[#0C6F6D]" />
           <span>{dict.detail.directWhatsapp}</span>
         </a>
         <a
           href={`tel:${brokerPhone}`}
           className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold flex items-center justify-center gap-2 border border-[#222B2E] transition-colors"
         >
-          <PhoneCall className="w-4 h-4 text-[#C59F53]" />
+          <PhoneCall className="w-4 h-4 text-[#0C6F6D]" />
           <span>{dict.detail.callBroker}</span>
         </a>
       </div>
@@ -168,26 +188,26 @@ export function LeadSubmissionCard({
         <h4 className="text-sm font-extrabold text-white">
           {dict.detail.scheduleTitle}
         </h4>
-        <p className="text-xs text-[#F4F2E9]/70 mt-0.5">
+        <p className="text-xs text-[#F7F4EC]/70 mt-0.5">
           {dict.detail.scheduleSubtitle}
         </p>
       </div>
 
       {submitted ? (
-        <div className="p-4 rounded-xl bg-[#0B4A3A]/30 border border-[#C59F53] space-y-2">
-          <div className="flex items-center gap-2 text-[#C59F53] font-extrabold text-sm">
+        <div className="p-4 rounded-xl bg-[#054C4B]/30 border border-[#0C6F6D] space-y-2">
+          <div className="flex items-center gap-2 text-[#0C6F6D] font-extrabold text-sm">
             <ShieldCheck className="w-5 h-5" />
             <span>
               {isAr ? "تم إرسال طلبك بنجاح!" : "Advisory Request Confirmed"}
             </span>
           </div>
-          <p className="text-xs text-[#F4F2E9]/85 leading-relaxed">
+          <p className="text-xs text-[#F7F4EC]/85 leading-relaxed">
             {dict.detail.leadSuccess}
           </p>
           <button
             type="button"
             onClick={() => setSubmitted(false)}
-            className="text-xs font-bold text-[#C59F53] underline pt-1 cursor-pointer"
+            className="text-xs font-bold text-[#0C6F6D] underline pt-1 cursor-pointer"
           >
             {isAr ? "إرسال طلب آخر" : "Submit another inquiry"}
           </button>
@@ -206,7 +226,7 @@ export function LeadSubmissionCard({
           />
 
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F4F2E9]/70 mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7F4EC]/70 mb-1">
               {dict.detail.inquiryType}
             </label>
             <select
@@ -216,7 +236,7 @@ export function LeadSubmissionCard({
                   e.target.value as "viewing" | "callback" | "whatsapp"
                 )
               }
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-xs font-semibold text-white focus:outline-none focus:border-[#C59F53]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-xs font-semibold text-white focus:outline-none focus:border-[#0C6F6D]"
             >
               <option value="viewing">{dict.detail.inquiryViewing}</option>
               <option value="callback">{dict.detail.inquiryCallback}</option>
@@ -225,7 +245,7 @@ export function LeadSubmissionCard({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F4F2E9]/70 mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7F4EC]/70 mb-1">
               {dict.detail.yourName} *
             </label>
             <input
@@ -235,12 +255,12 @@ export function LeadSubmissionCard({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={isAr ? "أحمد المنشاوي" : "Ahmed El-Menshawy"}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-[#C59F53]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-[#0C6F6D]"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F4F2E9]/70 mb-1">
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7F4EC]/70 mb-1">
               {dict.detail.yourPhone} *
             </label>
             <input
@@ -250,13 +270,13 @@ export function LeadSubmissionCard({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+20 100 123 4567"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-[#C59F53]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-[#0C6F6D]"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F4F2E9]/70 mb-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7F4EC]/70 mb-1">
                 {dict.detail.yourEmail}
               </label>
               <input
@@ -264,19 +284,19 @@ export function LeadSubmissionCard({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="client@daryx.eg"
-                className="w-full px-3 py-2 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#C59F53]"
+                className="w-full px-3 py-2 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#0C6F6D]"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F4F2E9]/70 mb-1">
-                <Calendar className="w-3 h-3 inline me-1 text-[#C59F53]" />
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7F4EC]/70 mb-1">
+                <Calendar className="w-3 h-3 inline me-1 text-[#0C6F6D]" />
                 {dict.detail.viewingDate}
               </label>
               <input
                 type="date"
                 value={viewingDate}
                 onChange={(e) => setViewingDate(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-xs text-white focus:outline-none focus:border-[#C59F53]"
+                className="w-full px-3 py-2 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-xs text-white focus:outline-none focus:border-[#0C6F6D]"
               />
             </div>
           </div>
@@ -287,7 +307,7 @@ export function LeadSubmissionCard({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder={dict.detail.messagePlaceholder}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#C59F53]"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#0C0E10] border border-[#222B2E] text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-[#0C6F6D]"
             />
           </div>
 
@@ -298,7 +318,7 @@ export function LeadSubmissionCard({
           <button
             type="submit"
             disabled={submitting}
-            className="w-full py-3 px-4 rounded-xl bg-[#C59F53] hover:bg-[#b58f43] text-[#0C0E10] font-extrabold text-sm transition-colors cursor-pointer disabled:opacity-60"
+            className="w-full py-3 px-4 rounded-xl bg-daryx-teal-gradient text-white font-extrabold text-sm shadow-lg transition-all cursor-pointer disabled:opacity-60"
           >
             {submitting ? dict.detail.submitting : dict.detail.submitLead}
           </button>

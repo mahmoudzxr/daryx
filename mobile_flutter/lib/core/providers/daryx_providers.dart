@@ -5,22 +5,46 @@ import '../models/property_model.dart';
 /// Bilingual Arabic RTL ('ar') / English LTR ('en') provider
 final localeProvider = StateProvider<String>((ref) => 'en');
 
-/// Active User Role ('buyer' | 'broker') from Onboarding Role Select
-final userRoleProvider = StateProvider<String>((ref) => 'buyer');
-
-/// Live GPS Search Center (Fifth Settlement, New Cairo default) & Radius (1km - 25km)
-final gpsRadiusKmProvider = StateProvider<double>((ref) => 25.0);
+/// Search query & listing mode ('all' | 'sale' | 'rent') & category filter
+final searchQueryProvider = StateProvider<String>((ref) => '');
+final listingModeProvider = StateProvider<String>((ref) => 'all');
 final selectedCategoryProvider = StateProvider<String>((ref) => 'all');
 
-/// Optimistic Favorites Set (Bi-directional sync with Supabase)
+/// Live Favorites synced with Supabase `public.favorites` when signed in
 class FavoritesNotifier extends StateNotifier<Set<String>> {
-  FavoritesNotifier() : super({'33333333-3333-4333-8333-333333333301'});
+  FavoritesNotifier() : super({});
 
-  void toggle(String propertyId) {
-    if (state.contains(propertyId)) {
+  Future<void> syncFromSupabase() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    final rows = await Supabase.instance.client
+        .from('favorites')
+        .select('property_id')
+        .eq('user_id', user.id);
+    state = (rows as List).map((r) => r['property_id'].toString()).toSet();
+  }
+
+  Future<void> toggle(String propertyId) async {
+    final isSaved = state.contains(propertyId);
+    if (isSaved) {
       state = {...state}..remove(propertyId);
     } else {
       state = {...state, propertyId};
+    }
+
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user != null) {
+      if (isSaved) {
+        await Supabase.instance.client
+            .from('favorites')
+            .delete()
+            .eq('user_id', user.id)
+            .eq('property_id', propertyId);
+      } else {
+        await Supabase.instance.client
+            .from('favorites')
+            .upsert({'user_id': user.id, 'property_id': propertyId});
+      }
     }
   }
 }
@@ -42,13 +66,32 @@ final livePropertiesStreamProvider =
       .map((rows) => rows.map(DaryxProperty.fromMap).toList());
 });
 
-/// Live Supabase Realtime Stream of Messages for Broker-Buyer Chat
-final liveMessagesStreamProvider =
-    StreamProvider.family<List<Map<String, dynamic>>, String>((ref, leadId) {
+/// Live Supabase Stream of Viewing Appointments (Activity Tab)
+final liveAppointmentsStreamProvider =
+    StreamProvider<List<Map<String, dynamic>>>((ref) {
+  final client = Supabase.instance.client;
+  return client
+      .from('appointments')
+      .stream(primaryKey: ['id'])
+      .order('scheduled_at', ascending: true);
+});
+
+/// Live Supabase Stream of Saved Searches (Saved Tab)
+final liveSavedSearchesStreamProvider =
+    StreamProvider<List<Map<String, dynamic>>>((ref) {
+  final client = Supabase.instance.client;
+  return client
+      .from('saved_searches')
+      .stream(primaryKey: ['id'])
+      .order('created_at', ascending: false);
+});
+
+/// Live Supabase Realtime Stream of Direct Messages (Inbox Tab)
+final liveInboxMessagesStreamProvider =
+    StreamProvider<List<Map<String, dynamic>>>((ref) {
   final client = Supabase.instance.client;
   return client
       .from('messages')
       .stream(primaryKey: ['id'])
-      .eq('lead_id', leadId)
-      .order('created_at', ascending: true);
+      .order('created_at', ascending: false);
 });

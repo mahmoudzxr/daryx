@@ -3,49 +3,44 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  BarChart3,
+  ArrowRight,
   Bath,
   BedDouble,
-  BellPlus,
+  Building2,
   CheckCircle2,
   Compass,
   FileCheck2,
   Heart,
-  Layers,
   MapPin,
   Maximize2,
-  Radio,
-  Scale,
   Search,
-  Share2,
-  SlidersHorizontal,
+  ShieldCheck,
   Sparkles,
-  Wand2,
-  X,
+  TrendingUp,
 } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
-import { DynamicPropertyMap } from "@/components/map/DynamicPropertyMap";
-import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
-  formatCurrency,
-  getRateDisclosure,
-} from "@/lib/regional/currency";
+  ParallaxBackdrop,
+  ScrollReveal,
+  StaggerGrid,
+  StaggerItem,
+  TiltCard,
+} from "@/components/motion/MotionPrimitives";
+import { formatCurrency, getRateDisclosure } from "@/lib/regional/currency";
 import {
   getDeliveryStatusLabel,
   getListingSourceLabel,
   getVerificationBadgeMeta,
-  interpretNaturalLanguageQuery,
 } from "@/lib/search/naturalLanguageSearch";
 import { supabase } from "@/lib/supabase/client";
 import type {
+  AreaPriceIndex,
   Compound,
   CurrencyCode,
-  DeliveryStatus,
-  ListingType,
   Locale,
-  MarketSegment,
   PropertyType,
   PropertyWithRelations,
 } from "@/lib/types/database";
@@ -54,1191 +49,830 @@ interface StorefrontExplorerProps {
   locale: Locale;
   initialProperties: PropertyWithRelations[];
   compounds: Compound[];
+  areaIndices: AreaPriceIndex[];
 }
 
-type SortOption =
-  | "relevance"
-  | "price_asc"
-  | "price_desc"
-  | "price_per_sqm"
-  | "quality_desc";
-
+/**
+ * DARYX v3.0 Public Storefront Home
+ * - Modern luxury gradient architecture (#0C1014 -> #054C4B -> #0C6F6D on #F7F4EC Cream)
+ * - Apple & Nilo scroll-storytelling choreography (Lenis + Framer Motion)
+ * - 100% live Supabase data (properties, compounds, area_price_indices, favorites)
+ * - ZERO hardcoded arrays & ZERO dashboard/CRM links anywhere
+ */
 export function StorefrontExplorer({
   locale,
   initialProperties,
   compounds,
+  areaIndices,
 }: StorefrontExplorerProps) {
-  const dict = getDictionary(locale);
   const isAr = locale === "ar";
+  const router = useRouter();
 
-  const [properties, setProperties] =
-    useState<PropertyWithRelations[]>(initialProperties);
   const [displayCurrency, setDisplayCurrency] = useState<CurrencyCode>("EGP");
-  const [listingType, setListingType] = useState<"all" | ListingType>("all");
-  const [marketSegment, setMarketSegment] = useState<"all" | MarketSegment>(
-    "all"
+  const [searchMode, setSearchMode] = useState<"buy" | "rent" | "projects">(
+    "buy"
   );
-  const [deliveryStatus, setDeliveryStatus] = useState<"all" | DeliveryStatus>(
-    "all"
-  );
-  const [selectedCity, setSelectedCity] = useState<string>("all");
-  const [selectedType, setSelectedType] = useState<"all" | PropertyType>("all");
-  const [maxPrice, setMaxPrice] = useState<number>(0);
-  const [minBeds, setMinBeds] = useState<number>(0);
-  const [sortBy, setSortBy] = useState<SortOption>("relevance");
-  const [searchQuery, setSearchQuery] = useState<string>("");
-  const [activeMapId, setActiveMapId] = useState<string | null>(
-    initialProperties[0]?.id ?? null
-  );
-  const [favorites, setFavorites] = useState<string[]>([]);
-  const [compareIds, setCompareIds] = useState<string[]>([]);
-  const [coBuyerNotes, setCoBuyerNotes] = useState<Record<string, string>>({});
-  const [isCompareOpen, setIsCompareOpen] = useState<boolean>(false);
-  const [savedSearchNotice, setSavedSearchNotice] = useState<string | null>(
-    null
-  );
-  const [realtimePulse, setRealtimePulse] = useState<boolean>(false);
+  const [locationQuery, setLocationQuery] = useState("");
+  const [propertyType, setPropertyType] = useState<"all" | PropertyType>("all");
+  const [maxPrice, setMaxPrice] = useState<string>("0");
+  const [minBeds, setMinBeds] = useState<string>("0");
 
-  // Interpret natural language search in real time
-  const interpretedIntent = useMemo(
-    () => interpretNaturalLanguageQuery(searchQuery),
-    [searchQuery]
-  );
-
-  const applyInterpretedIntent = () => {
-    if (!interpretedIntent) return;
-    if (interpretedIntent.listingType)
-      setListingType(interpretedIntent.listingType);
-    if (interpretedIntent.city) setSelectedCity(interpretedIntent.city);
-    if (interpretedIntent.propertyType)
-      setSelectedType(interpretedIntent.propertyType);
-    if (interpretedIntent.deliveryStatus)
-      setDeliveryStatus(interpretedIntent.deliveryStatus);
-    if (interpretedIntent.minBedrooms)
-      setMinBeds(interpretedIntent.minBedrooms);
-    if (interpretedIntent.maxPriceEgp)
-      setMaxPrice(interpretedIntent.maxPriceEgp);
-    setSearchQuery("");
-  };
+  // Live favorite state synced with Supabase `public.favorites` (or localStorage for guests)
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
+  const [userId, setUserId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const savedFavs = localStorage.getItem("daryx_favorites");
-      if (savedFavs) setFavorites(JSON.parse(savedFavs));
-      const savedNotes = localStorage.getItem("daryx_cobuyer_notes");
-      if (savedNotes) setCoBuyerNotes(JSON.parse(savedNotes));
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel("public:properties:storefront")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "properties" },
-        (payload) => {
-          setRealtimePulse(true);
-          setTimeout(() => setRealtimePulse(false), 2500);
-
-          if (payload.eventType === "UPDATE") {
-            const updated = payload.new as PropertyWithRelations;
-            setProperties((prev) =>
-              prev
-                .map((item) =>
-                  item.id === updated.id
-                    ? {
-                        ...item,
-                        ...updated,
-                        price_egp: Number(updated.price_egp),
-                      }
-                    : item
-                )
-                .filter((item) => item.status === "published")
-            );
-          } else if (payload.eventType === "INSERT") {
-            const inserted = payload.new as PropertyWithRelations;
-            if (inserted.status === "published") {
-              setProperties((prev) => [
-                {
-                  ...inserted,
-                  price_egp: Number(inserted.price_egp),
-                },
-                ...prev,
-              ]);
-            }
-          }
+    const sb = supabase;
+    sb.auth.getUser().then(async ({ data }) => {
+      const uid = data.user?.id ?? null;
+      setUserId(uid);
+      if (uid) {
+        const { data: favs } = await sb
+          .from("favorites")
+          .select("property_id")
+          .eq("user_id", uid);
+        if (favs) {
+          setFavoriteIds(new Set(favs.map((f: { property_id: string }) => f.property_id)));
         }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+      } else {
+        try {
+          const saved = JSON.parse(localStorage.getItem("daryx_favorites") || "[]");
+          if (Array.isArray(saved)) setFavoriteIds(new Set(saved));
+        } catch {
+          // ignore storage errors
+        }
+      }
+    });
   }, []);
 
-  const toggleFavorite = (id: string) => {
-    setFavorites((prev) => {
-      const next = prev.includes(id)
-        ? prev.filter((item) => item !== id)
-        : [...prev, id];
+  const toggleFavorite = async (e: React.MouseEvent, propertyId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const isSaved = favoriteIds.has(propertyId);
+    const next = new Set(favoriteIds);
+    if (isSaved) next.delete(propertyId);
+    else next.add(propertyId);
+    setFavoriteIds(next);
+
+    if (userId) {
+      const sb = supabase;
+      if (isSaved) {
+        await sb
+          .from("favorites")
+          .delete()
+          .eq("user_id", userId)
+          .eq("property_id", propertyId);
+      } else {
+        await sb
+          .from("favorites")
+          .upsert({ user_id: userId, property_id: propertyId });
+      }
+    } else {
       try {
-        localStorage.setItem("daryx_favorites", JSON.stringify(next));
+        localStorage.setItem("daryx_favorites", JSON.stringify(Array.from(next)));
       } catch {
         // ignore
       }
-      return next;
-    });
-  };
+    }
 
-  const toggleCompare = (id: string) => {
-    setCompareIds((prev) => {
-      if (prev.includes(id)) {
-        return prev.filter((item) => item !== id);
-      }
-      if (prev.length >= 3) {
-        return [...prev.slice(1), id];
-      }
-      return [...prev, id];
-    });
-  };
-
-  const handleSaveNote = (propId: string, note: string) => {
-    setCoBuyerNotes((prev) => {
-      const next = { ...prev, [propId]: note };
-      try {
-        localStorage.setItem("daryx_cobuyer_notes", JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  };
-
-  const handleSaveSearchAlert = () => {
-    setSavedSearchNotice(
-      isAr
-        ? "✓ تم حفظ البحث وتفعيل تنبيهات الأسعار والوحدات الجديدة"
-        : "✓ Search Saved! Instant alerts enabled for new matches & price drops."
+    setToast(
+      isSaved
+        ? isAr
+          ? "تمت إزالة العقار من المحفوظات"
+          : "Removed from Saved Homes"
+        : isAr
+        ? "تم حفظ العقار في قائمتك"
+        : "Saved to your Favorites"
     );
-    setTimeout(() => setSavedSearchNotice(null), 4000);
+    setTimeout(() => setToast(null), 2400);
   };
 
-  const cities = useMemo(() => {
-    const map = new Map<string, { en: string; ar: string }>();
-    properties.forEach((p) => {
-      map.set(p.city, { en: p.city, ar: p.city_ar });
-    });
-    return Array.from(map.values());
-  }, [properties]);
-
-  const filteredProperties = useMemo(() => {
-    const list = properties.filter((p) => {
-      if (listingType !== "all" && p.listing_type !== listingType) return false;
-      if (
-        marketSegment !== "all" &&
-        (p.market_segment ?? "primary") !== marketSegment
-      )
-        return false;
-      if (
-        deliveryStatus !== "all" &&
-        (p.delivery_status ?? "ready") !== deliveryStatus
-      )
-        return false;
-      if (selectedCity !== "all" && p.city !== selectedCity) return false;
-      if (selectedType !== "all" && p.property_type !== selectedType)
-        return false;
-      if (maxPrice > 0 && p.price_egp > maxPrice) return false;
-      if (minBeds > 0 && p.bedrooms < minBeds) return false;
-      if (searchQuery.trim() !== "") {
-        const q = searchQuery.toLowerCase();
-        const match =
-          p.title_en.toLowerCase().includes(q) ||
-          p.title_ar.toLowerCase().includes(q) ||
-          p.city.toLowerCase().includes(q) ||
-          p.city_ar.toLowerCase().includes(q) ||
-          (p.compound?.name_en.toLowerCase().includes(q) ?? false) ||
-          (p.compound?.name_ar.toLowerCase().includes(q) ?? false);
-        if (!match) return false;
-      }
-      return true;
-    });
-
-    return [...list].sort((a, b) => {
-      if (sortBy === "price_asc") return a.price_egp - b.price_egp;
-      if (sortBy === "price_desc") return b.price_egp - a.price_egp;
-      if (sortBy === "price_per_sqm")
-        return a.price_egp / a.area_sqm - b.price_egp / b.area_sqm;
-      if (sortBy === "quality_desc")
-        return (b.quality_score ?? 90) - (a.quality_score ?? 90);
-      return Number(b.is_featured) - Number(a.is_featured);
-    });
-  }, [
-    properties,
-    listingType,
-    marketSegment,
-    deliveryStatus,
-    selectedCity,
-    selectedType,
-    maxPrice,
-    minBeds,
-    searchQuery,
-    sortBy,
-  ]);
-
-  const comparedProperties = useMemo(
-    () => properties.filter((p) => compareIds.includes(p.id)),
-    [properties, compareIds]
+  const featuredProperties = useMemo(
+    () => initialProperties.slice(0, 6),
+    [initialProperties]
   );
 
-  const resetFilters = () => {
-    setListingType("all");
-    setMarketSegment("all");
-    setDeliveryStatus("all");
-    setSelectedCity("all");
-    setSelectedType("all");
-    setMaxPrice(0);
-    setMinBeds(0);
-    setSortBy("relevance");
-    setSearchQuery("");
+  // Dynamically pick the flagship hero property from live Supabase data
+  const heroProperty = useMemo(
+    () =>
+      initialProperties.find((p) => p.is_featured) ||
+      initialProperties[0] ||
+      null,
+    [initialProperties]
+  );
+
+  // Dynamically derive popular areas from live Supabase `area_price_indices` + property imagery
+  const liveAreas = useMemo(() => {
+    const byCity = new Map<string, AreaPriceIndex>();
+    for (const idx of areaIndices) {
+      const existing = byCity.get(idx.city_en);
+      if (!existing || idx.period_label > existing.period_label) {
+        byCity.set(idx.city_en, idx);
+      }
+    }
+    return Array.from(byCity.values())
+      .slice(0, 4)
+      .map((idx) => {
+        const matchedProp = initialProperties.find(
+          (p) => p.city.toLowerCase() === idx.city_en.toLowerCase()
+        );
+        const matchedCompound = compounds.find(
+          (c) => c.city.toLowerCase() === idx.city_en.toLowerCase()
+        );
+        const listingCount = initialProperties.filter(
+          (p) => p.city.toLowerCase() === idx.city_en.toLowerCase()
+        ).length;
+
+        return {
+          ...idx,
+          listingCount,
+          image:
+            matchedCompound?.cover_image ||
+            matchedProp?.media?.[0]?.public_url ||
+            "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=900&q=80",
+        };
+      });
+  }, [areaIndices, initialProperties, compounds]);
+
+  // Live metrics computed directly from Supabase rows
+  const liveMetrics = useMemo(() => {
+    const verifiedCount = initialProperties.filter(
+      (p) => Boolean(p.verification_level)
+    ).length;
+    const avgYoy =
+      liveAreas.length > 0
+        ? (
+            liveAreas.reduce((sum, a) => sum + Number(a.yoy_change_pct || 0), 0) /
+            liveAreas.length
+          ).toFixed(1)
+        : "0.0";
+    return {
+      totalListings: initialProperties.length,
+      verifiedCount,
+      totalCompounds: compounds.length,
+      avgYoy,
+    };
+  }, [initialProperties, compounds, liveAreas]);
+
+  const handleHeroSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchMode === "projects") {
+      router.push(
+        `/${locale}/projects${
+          locationQuery.trim() ? `?q=${encodeURIComponent(locationQuery.trim())}` : ""
+        }`
+      );
+      return;
+    }
+    const params = new URLSearchParams();
+    if (locationQuery.trim()) params.set("q", locationQuery.trim());
+    if (propertyType !== "all") params.set("type", propertyType);
+    if (maxPrice !== "0") params.set("maxPrice", maxPrice);
+    if (minBeds !== "0") params.set("beds", minBeds);
+    const qs = params.toString();
+    router.push(`/${locale}/${searchMode}${qs ? `?${qs}` : ""}`);
   };
 
   const rateDisclosure = getRateDisclosure(displayCurrency, locale);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F2E9] text-[#0C0E10]">
+    <div className="min-h-screen flex flex-col bg-[#F7F4EC] text-[#0C1014]">
       <Navbar
         locale={locale}
-        compareCount={compareIds.length}
-        onOpenCompare={() => setIsCompareOpen(true)}
         displayCurrency={displayCurrency}
         onCurrencyChange={setDisplayCurrency}
       />
 
-      {/* Exchange Rate & Timestamp Disclosure Banner (Section 5) */}
       {rateDisclosure && (
-        <div className="bg-[#0B4A3A] text-white text-xs py-2 px-4 text-center font-semibold border-b border-[#C59F53]/30">
+        <div className="bg-daryx-teal-gradient text-white text-xs py-2 px-4 text-center font-medium">
           {rateDisclosure}
         </div>
       )}
 
-      {/* ================= HERO SECTION (Dark Charcoal & Deep Teal) ================= */}
-      <section className="relative bg-[#12191B] text-white overflow-hidden border-b border-[#222B2E]">
+      {toast && (
+        <div className="fixed bottom-6 end-6 z-50 px-4 py-3 rounded-xl bg-daryx-hero text-white text-xs font-bold shadow-xl border border-white/15 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* ================= CHAPTER 1: ARCHITECTURAL MODERN GRADIENT HERO ================= */}
+      <section className="relative overflow-hidden bg-daryx-hero text-white">
+        {/* Subtle luminous atmospheric accent */}
         <div
-          className="absolute inset-0 pointer-events-none opacity-35"
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-32 -end-32 w-[540px] h-[540px] rounded-full opacity-25 blur-3xl"
           style={{
-            background:
-              "radial-gradient(circle at 18% 25%, #0B4A3A 0%, transparent 52%), radial-gradient(circle at 85% 75%, rgba(197, 159, 83, 0.25) 0%, transparent 45%)",
+            background: "radial-gradient(circle, #0C6F6D 0%, transparent 70%)",
           }}
         />
 
-        <div className="relative max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-14 lg:pt-14 lg:pb-16">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="max-w-3xl space-y-4">
-              <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/5 border border-[#C59F53]/40 text-xs font-semibold tracking-wider uppercase text-[#C59F53]">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>
+        <div className="relative max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-16 lg:pt-16 lg:pb-24">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left 7 Columns: Editorial Narrative + Frosted Glass Search */}
+            <ScrollReveal className="lg:col-span-7 space-y-6" y={20}>
+              <div className="space-y-4">
+                <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-dark text-[11px] font-bold uppercase tracking-[0.18em] text-[#F7F4EC]">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>
+                    {isAr
+                      ? "داريكس • حيث تلتقي العمارة بالوضوح"
+                      : "DARYX • WHERE ARCHITECTURE MEETS CLARITY"}
+                  </span>
+                </div>
+
+                <h1 className="text-4xl sm:text-5xl lg:text-[58px] font-extrabold tracking-tight leading-[1.06] text-white">
                   {isAr
-                    ? "داريكس • منظومة العقارات الموثقة وذكاء السوق (مصر والخليج)"
-                    : "DARYX • VERIFIED PROPTECH MARKETPLACE, PRO CRM & INTELLIGENCE"}
-                </span>
+                    ? "اكتشف المكان الذي يشبهك، ببيانات حقيقية ومصدر موثق."
+                    : "Find a place that feels right, backed by verified clarity."}
+                </h1>
+
+                <p className="text-base sm:text-lg text-white/75 max-w-xl leading-relaxed">
+                  {isAr
+                    ? "منصة عقارية معمارية تربطك مباشرة بوحدات موثقة، مشاريع مطورين، ومؤشرات أسعار حية لكل منطقة — بدون إعلانات مكررة."
+                    : "An architectural property marketplace connecting you to live verified residences, primary developer launches, and transparent area price indices."}
+                </p>
               </div>
 
-              <h1 className="text-3xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight leading-[1.1] text-white">
-                {dict.tagline}
-              </h1>
-
-              <p className="text-sm sm:text-base text-[#F4F2E9]/80 leading-relaxed max-w-2xl">
-                {dict.subTagline}
-              </p>
-            </div>
-
-            {/* Quick Link to Pillar 3: Market Intelligence & Price Indices */}
-            <Link
-              href={`/${locale}/intelligence`}
-              className="self-start lg:self-auto px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-[#C59F53]/40 text-xs font-bold text-[#C59F53] inline-flex items-center gap-2.5 transition-all"
-            >
-              <BarChart3 className="w-4 h-4" />
-              <span>
-                {isAr
-                  ? "استكشف مؤشرات أسعار المتر وتقييمات الكمبوندات ←"
-                  : "Explore Area Price/m² Indices & Resident Reviews →"}
-              </span>
-            </Link>
-          </div>
-
-          {/* ================= FLOATING OPTIC WHITE SMART & AI NATURAL-LANGUAGE COMMAND BAR ================= */}
-          <div className="mt-8 bg-white text-[#0C0E10] rounded-2xl p-4 sm:p-5 shadow-2xl border border-[#E4E0D2] space-y-4">
-            {/* Top Row: Sale/Rent + Primary/Resale + Delivery Status + Natural Language Search */}
-            <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 pb-4 border-b border-[#E4E0D2]">
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Transaction Mode */}
-                <div className="inline-flex p-1 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2]">
-                  {(["all", "sale", "rent"] as const).map((mode) => {
-                    const active = listingType === mode;
-                    const label =
-                      mode === "all"
-                        ? dict.search.allTypes
-                        : mode === "sale"
-                        ? dict.search.buy
-                        : dict.search.rent;
-                    return (
+              {/* Frosted Glass Search Module */}
+              <form
+                onSubmit={handleHeroSearch}
+                className="bg-white/95 backdrop-blur-xl text-[#0C1014] rounded-2xl border border-white/40 p-4 sm:p-5 shadow-2xl space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex p-1 rounded-xl bg-[#F1EEE6] border border-[#DDD9CF]">
+                    {(
+                      [
+                        { id: "buy", en: "Buy", ar: "شراء" },
+                        { id: "rent", en: "Rent", ar: "إيجار" },
+                        { id: "projects", en: "New Projects", ar: "مشاريع جديدة" },
+                      ] as const
+                    ).map((tab) => (
                       <button
-                        key={mode}
+                        key={tab.id}
                         type="button"
-                        onClick={() => setListingType(mode)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                          active
-                            ? "bg-[#0B4A3A] text-white shadow-sm"
-                            : "text-[#4A5558] hover:text-[#0C0E10]"
+                        onClick={() => setSearchMode(tab.id)}
+                        className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                          searchMode === tab.id
+                            ? "bg-daryx-teal-gradient text-white shadow-sm"
+                            : "text-[#626A68] hover:text-[#0C1014]"
                         }`}
                       >
-                        {label}
+                        {isAr ? tab.ar : tab.en}
                       </button>
-                    );
-                  })}
-                </div>
-
-                {/* Primary vs Resale Filter (Section 4.1) */}
-                <div className="inline-flex p-1 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2]">
-                  {(
-                    [
-                      { id: "all", en: "All Supply", ar: "كل المعروض" },
-                      { id: "primary", en: "Primary (Developer)", ar: "أولي (مطور)" },
-                      { id: "resale", en: "Resale", ar: "إعادة بيع" },
-                    ] as const
-                  ).map((seg) => (
-                    <button
-                      key={seg.id}
-                      type="button"
-                      onClick={() => setMarketSegment(seg.id)}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        marketSegment === seg.id
-                          ? "bg-[#12191B] text-[#C59F53]"
-                          : "text-[#4A5558] hover:text-[#0C0E10]"
-                      }`}
-                    >
-                      {isAr ? seg.ar : seg.en}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Delivery Status Filter: Ready / Under Construction / Off-Plan */}
-                <select
-                  aria-label="Delivery Status"
-                  value={deliveryStatus}
-                  onChange={(e) =>
-                    setDeliveryStatus(
-                      e.target.value as "all" | DeliveryStatus
-                    )
-                  }
-                  className="px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs font-bold text-[#12191B]"
-                >
-                  <option value="all">
-                    {isAr ? "جميع حالات الاستلام" : "All Delivery States"}
-                  </option>
-                  <option value="ready">
-                    {isAr ? "جاهز للاستلام الفوري" : "Ready to Move"}
-                  </option>
-                  <option value="under_construction">
-                    {isAr ? "تحت الإنشاء" : "Under Construction"}
-                  </option>
-                  <option value="off_plan">
-                    {isAr ? "على المخطط (Off-Plan)" : "Off-Plan"}
-                  </option>
-                </select>
-              </div>
-
-              {/* Natural-Language Search Input (AR/EN) */}
-              <div className="relative flex-1 max-w-xl">
-                <Search className="w-4 h-4 text-[#0B4A3A] absolute top-1/2 -translate-y-1/2 start-3.5 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={
-                    isAr
-                      ? "بحث ذكي: مثلاً 'فيلا في التجمع الخامس أقل من 35 مليون'..."
-                      : "Natural Search: e.g. 'Villa in New Cairo under 35M' or 'ZED Penthouse'..."
-                  }
-                  className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs sm:text-sm text-[#0C0E10] placeholder:text-[#4A5558]/75 focus:outline-none focus:border-[#0B4A3A]"
-                />
-              </div>
-            </div>
-
-            {/* Section 4.1 & 4.5: Visible Interpreted Natural-Language Filters Preview */}
-            {interpretedIntent && (
-              <div className="p-3 rounded-xl bg-[#E8F1EE] border border-[#0B4A3A]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-extrabold text-[#0B4A3A] inline-flex items-center gap-1">
-                    <Wand2 className="w-3.5 h-3.5" />
-                    <span>
-                      {isAr
-                        ? "الفلاتر المستخلصة من بحثك:"
-                        : "Interpreted Search Filters:"}
-                    </span>
+                    ))}
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#626A68] tabular-nums">
+                    {liveMetrics.totalListings}{" "}
+                    {isAr ? "وحدة متاحة الآن" : "live residences"}
                   </span>
-                  {(isAr
-                    ? interpretedIntent.explanationAr
-                    : interpretedIntent.explanationEn
-                  ).map((chip, i) => (
-                    <span
-                      key={i}
-                      className="px-2.5 py-0.5 rounded-full bg-white text-[#12191B] font-bold border border-[#0B4A3A]/20"
-                    >
-                      {chip}
-                    </span>
-                  ))}
                 </div>
-                <button
-                  type="button"
-                  onClick={applyInterpretedIntent}
-                  className="px-3 py-1 rounded-lg bg-[#0B4A3A] text-white font-extrabold hover:bg-[#08382B] cursor-pointer"
-                >
-                  {isAr ? "تطبيق الفلاتر المفسرة" : "Apply Structured Filters"}
-                </button>
-              </div>
-            )}
 
-            {/* Bottom Row: 5 Multi-Facet Selectors + Save Alert & Reset */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#4A5558] mb-1">
-                  {dict.search.governorate}
-                </label>
-                <select
-                  value={selectedCity}
-                  onChange={(e) => setSelectedCity(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs font-semibold text-[#0C0E10]"
-                >
-                  <option value="all">{dict.search.allLocations}</option>
-                  {cities.map((c) => (
-                    <option key={c.en} value={c.en}>
-                      {isAr ? c.ar : c.en}
+                {/* Location Input */}
+                <div className="relative">
+                  <Search className="w-4 h-4 text-[#626A68] absolute top-1/2 -translate-y-1/2 start-3.5" />
+                  <input
+                    type="text"
+                    value={locationQuery}
+                    onChange={(e) => setLocationQuery(e.target.value)}
+                    placeholder={
+                      isAr
+                        ? "المدينة، المنطقة أو الكمبوند (ميفيدا، الشيخ زايد، مراسي، العاصمة)..."
+                        : "City, district or compound (Mivida, Sheikh Zayed, Marassi, New Capital)..."
+                    }
+                    className="w-full ps-10 pe-4 py-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-sm text-[#0C1014] placeholder:text-[#626A68] focus:outline-none focus:border-[#054C4B] transition-colors"
+                  />
+                </div>
+
+                {/* Filters + Gradient Search CTA */}
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <select
+                    aria-label="Property Type"
+                    value={propertyType}
+                    onChange={(e) =>
+                      setPropertyType(e.target.value as "all" | PropertyType)
+                    }
+                    className="px-3 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs font-semibold text-[#0C1014]"
+                  >
+                    <option value="all">
+                      {isAr ? "كل الأنواع" : "All Property Types"}
                     </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#4A5558] mb-1">
-                  {dict.search.propertyType}
-                </label>
-                <select
-                  value={selectedType}
-                  onChange={(e) =>
-                    setSelectedType(e.target.value as "all" | PropertyType)
-                  }
-                  className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs font-semibold text-[#0C0E10]"
-                >
-                  <option value="all">{dict.search.allPropertyTypes}</option>
-                  {(
-                    [
-                      "villa",
-                      "penthouse",
-                      "chalet",
-                      "apartment",
-                      "twin_house",
-                      "commercial",
-                    ] as const
-                  ).map((t) => (
-                    <option key={t} value={t}>
-                      {dict.propertyTypes[t]}
+                    <option value="villa">{isAr ? "فيلا" : "Villa"}</option>
+                    <option value="apartment">{isAr ? "شقة" : "Apartment"}</option>
+                    <option value="penthouse">
+                      {isAr ? "بنتهاوس" : "Penthouse"}
                     </option>
-                  ))}
-                </select>
+                    <option value="chalet">{isAr ? "شاليه" : "Chalet"}</option>
+                    <option value="twin_house">
+                      {isAr ? "توين هاوس" : "Twin House"}
+                    </option>
+                    <option value="commercial">
+                      {isAr ? "تجاري / إداري" : "Commercial"}
+                    </option>
+                  </select>
+
+                  <select
+                    aria-label="Max Budget"
+                    value={maxPrice}
+                    onChange={(e) => setMaxPrice(e.target.value)}
+                    className="px-3 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs font-semibold text-[#0C1014]"
+                  >
+                    <option value="0">{isAr ? "أي ميزانية" : "Any Budget"}</option>
+                    <option value="12000000">
+                      {isAr ? "حتى 12 مليون" : "Up to 12M EGP"}
+                    </option>
+                    <option value="20000000">
+                      {isAr ? "حتى 20 مليون" : "Up to 20M EGP"}
+                    </option>
+                    <option value="40000000">
+                      {isAr ? "حتى 40 مليون" : "Up to 40M EGP"}
+                    </option>
+                  </select>
+
+                  <select
+                    aria-label="Bedrooms"
+                    value={minBeds}
+                    onChange={(e) => setMinBeds(e.target.value)}
+                    className="px-3 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs font-semibold text-[#0C1014]"
+                  >
+                    <option value="0">{isAr ? "الغرف" : "Any Beds"}</option>
+                    <option value="3">3+ {isAr ? "غرف" : "Beds"}</option>
+                    <option value="4">4+ {isAr ? "غرف" : "Beds"}</option>
+                    <option value="5">5+ {isAr ? "غرف" : "Beds"}</option>
+                  </select>
+
+                  <button
+                    type="submit"
+                    className="py-2.5 px-4 rounded-xl bg-daryx-teal-gradient text-white text-sm font-bold shadow-md hover:shadow-lg transition-all cursor-pointer"
+                  >
+                    {isAr ? "بحث الآن" : "Search"}
+                  </button>
+                </div>
+              </form>
+
+              {/* Live Platform Pulse Strip */}
+              <div className="grid grid-cols-3 gap-4 pt-2 max-w-lg">
+                <div>
+                  <div className="text-2xl font-extrabold text-white tabular-nums">
+                    {liveMetrics.verifiedCount}/{liveMetrics.totalListings}
+                  </div>
+                  <div className="text-xs text-white/65">
+                    {isAr ? "إدراجات موثقة المصدر" : "Source-Verified Listings"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-2xl font-extrabold text-white tabular-nums">
+                    {liveMetrics.totalCompounds}
+                  </div>
+                  <div className="text-xs text-white/65">
+                    {isAr ? "مجتمعات مطورين رئيسية" : "Primary Developer Hubs"}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-2xl font-extrabold text-emerald-300 tabular-nums">
+                    +{liveMetrics.avgYoy}%
+                  </div>
+                  <div className="text-xs text-white/65">
+                    {isAr ? "متوسط النمو السنوي" : "Avg. Area YoY Index"}
+                  </div>
+                </div>
               </div>
+            </ScrollReveal>
 
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#4A5558] mb-1">
-                  {dict.search.maxPrice}
-                </label>
-                <select
-                  value={maxPrice}
-                  onChange={(e) => setMaxPrice(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs font-semibold text-[#0C0E10]"
-                >
-                  <option value={0}>{dict.search.anyPrice}</option>
-                  <option value={12000000}>
-                    {isAr ? "حتى ١٢ مليون ج.م" : "Up to 12M EGP"}
-                  </option>
-                  <option value={18000000}>
-                    {isAr ? "حتى ١٨ مليون ج.م" : "Up to 18M EGP"}
-                  </option>
-                  <option value={25000000}>
-                    {isAr ? "حتى ٢٥ مليون ج.م" : "Up to 25M EGP"}
-                  </option>
-                  <option value={40000000}>
-                    {isAr ? "حتى ٤٠ مليون ج.م" : "Up to 40M EGP"}
-                  </option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#4A5558] mb-1">
-                  {dict.search.bedrooms}
-                </label>
-                <select
-                  value={minBeds}
-                  onChange={(e) => setMinBeds(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs font-semibold text-[#0C0E10]"
-                >
-                  <option value={0}>{dict.search.anyBeds}</option>
-                  <option value={3}>3+ {dict.cards.beds}</option>
-                  <option value={4}>4+ {dict.cards.beds}</option>
-                  <option value={5}>5+ {dict.cards.beds}</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-[#4A5558] mb-1">
-                  {isAr ? "ترتيب النتائج" : "Sort Inventory By"}
-                </label>
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortOption)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] text-xs font-semibold text-[#0C0E10]"
-                >
-                  <option value="relevance">
-                    {isAr ? "الأكثر صلة وتوثيقاً" : "Verification & Relevance"}
-                  </option>
-                  <option value="quality_desc">
-                    {isAr ? "درجة جودة الإعلان" : "Highest Quality Score"}
-                  </option>
-                  <option value="price_asc">
-                    {isAr ? "السعر: من الأقل للأعلى" : "Price: Low to High"}
-                  </option>
-                  <option value="price_desc">
-                    {isAr ? "السعر: من الأعلى للأقل" : "Price: High to Low"}
-                  </option>
-                  <option value="price_per_sqm">
-                    {isAr ? "أقل سعر للمتر المربع" : "Lowest Price / m²"}
-                  </option>
-                </select>
-              </div>
-
-              <div className="flex items-end gap-2">
-                <button
-                  type="button"
-                  onClick={handleSaveSearchAlert}
-                  className="flex-1 py-2 px-3 rounded-xl bg-[#0B4A3A] hover:bg-[#08382B] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <BellPlus className="w-3.5 h-3.5 text-[#C59F53]" />
-                  <span>{isAr ? "حفظ وتنبيه" : "Save Alert"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  title={dict.search.resetBtn}
-                  className="p-2 rounded-xl bg-[#F4F2E9] hover:bg-[#E4E0D2] text-[#12191B] border border-[#E4E0D2] transition-colors cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {savedSearchNotice && (
-              <div className="px-4 py-2 rounded-xl bg-[#12191B] text-[#C59F53] text-xs font-bold">
-                {savedSearchNotice}
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ================= SPLIT-SCREEN INTERACTIVE MAP + LISTING CATALOG ================= */}
-      <section
-        id="catalog"
-        className="max-w-[1380px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-12"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-          <div>
-            <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#0B4A3A] mb-1 flex items-center gap-2">
-              <Radio
-                className={`w-3.5 h-3.5 ${
-                  realtimePulse ? "animate-ping text-[#C59F53]" : ""
-                }`}
-              />
-              <span>
-                {isAr
-                  ? "الدليل المعماري الموثق ومصدر الإدراج الواضح"
-                  : "VERIFIED PROVENANCE CATALOG & GEOSPATIAL RADAR"}
-              </span>
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#12191B]">
-              {isAr
-                ? `وحدات عقارية موثقة (${filteredProperties.length})`
-                : `Verified Luxury Inventory (${filteredProperties.length})`}
-            </h2>
-          </div>
-
-          {compareIds.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setIsCompareOpen(true)}
-              className="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-[#12191B] text-[#C59F53] text-xs font-bold border border-[#C59F53]/40 inline-flex items-center gap-2 hover:bg-[#0C0E10] transition-all cursor-pointer"
-            >
-              <Scale className="w-4 h-4" />
-              <span>
-                {isAr
-                  ? `القائمة المشتركة والمقارنة (${compareIds.length}/3)`
-                  : `Shared Shortlist & Comparison (${compareIds.length}/3)`}
-              </span>
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left 7 Columns: 2-Column Property Grid */}
-          <div className="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-6">
-            {filteredProperties.map((property) => {
-              const title = isAr ? property.title_ar : property.title_en;
-              const city = isAr ? property.city_ar : property.city;
-              const governorate = isAr
-                ? property.governorate_ar
-                : property.governorate;
-              const compoundName = property.compound
-                ? isAr
-                  ? property.compound.name_ar
-                  : property.compound.name_en
-                : null;
-              const coverUrl =
-                property.media?.[0]?.public_url ||
-                "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1200&q=80";
-
-              const isFav = favorites.includes(property.id);
-              const isCompared = compareIds.includes(property.id);
-              const isSelectedOnMap = activeMapId === property.id;
-
-              const verBadge = getVerificationBadgeMeta(
-                property.verification_level ?? "broker_agency_checked",
-                locale
-              );
-              const sourceLabel = getListingSourceLabel(
-                property.listing_source ?? "broker_listed",
-                locale
-              );
-              const deliveryLabel = getDeliveryStatusLabel(
-                property.delivery_status ?? "ready",
-                locale
-              );
-
-              const monthlyInstallment =
-                property.listing_type === "sale" &&
-                property.installment_years &&
-                property.installment_years > 0
-                  ? Math.round(
-                      (property.price_egp -
-                        (property.down_payment_egp ??
-                          property.price_egp * 0.1)) /
-                        (property.installment_years * 12)
-                    )
-                  : null;
-
-              return (
-                <article
-                  key={property.id}
-                  onMouseEnter={() => setActiveMapId(property.id)}
-                  className={`group bg-white rounded-2xl overflow-hidden border transition-all duration-300 flex flex-col justify-between ${
-                    isSelectedOnMap
-                      ? "border-[#0B4A3A] ring-2 ring-[#0B4A3A]/20 shadow-xl"
-                      : "border-[#E4E0D2] hover:border-[#C59F53] shadow-sm hover:shadow-lg"
-                  }`}
-                >
-                  <div>
-                    {/* 16:10 Image Container */}
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#12191B]">
+            {/* Right 5 Columns: Parallax Architectural Showcase (100% Live Flagship Listing) */}
+            <ScrollReveal className="lg:col-span-5" delay={0.12} y={28}>
+              {heroProperty && (
+                <TiltCard maxTilt={3.5}>
+                  <div className="relative aspect-[4/4.3] w-full rounded-3xl overflow-hidden border border-white/20 shadow-2xl bg-[#0C1014]">
+                    <ParallaxBackdrop className="w-full h-full" distance={28}>
                       <Image
-                        src={coverUrl}
-                        alt={title}
+                        src={
+                          heroProperty.media?.[0]?.public_url ||
+                          "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1400&q=80"
+                        }
+                        alt={isAr ? heroProperty.title_ar : heroProperty.title_en}
                         fill
-                        sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                        className="object-cover group-hover:scale-105 transition-transform duration-500"
+                        priority
+                        sizes="(max-width: 1024px) 100vw, 42vw"
+                        className="object-cover scale-105"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0C0E10]/80 via-transparent to-black/30" />
-
-                      {/* Top Badges: Specific Verification Level + Quality Score */}
-                      <div className="absolute top-3 inset-x-3 flex items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            title={verBadge.whatWasChecked}
-                            className={`px-2.5 py-1 rounded-full border text-[10px] font-extrabold tracking-wide inline-flex items-center gap-1 ${verBadge.tone}`}
-                          >
-                            <CheckCircle2 className="w-3 h-3 text-[#C59F53] shrink-0" />
-                            <span>{verBadge.label}</span>
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => toggleFavorite(property.id)}
-                          aria-label="Save property to favorites"
-                          className={`w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md transition-colors cursor-pointer shrink-0 ${
-                            isFav
-                              ? "bg-[#C59F53] text-[#0C0E10]"
-                              : "bg-[#12191B]/70 text-white hover:bg-[#12191B]"
-                          }`}
-                        >
-                          <Heart
-                            className={`w-4 h-4 ${isFav ? "fill-current" : ""}`}
-                          />
-                        </button>
-                      </div>
-
-                      {/* Bottom Overlay: Location + Compound Pill */}
-                      <div className="absolute bottom-3 inset-x-3 flex items-center justify-between gap-2 text-white">
-                        <span className="text-xs font-semibold text-[#F4F2E9] inline-flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-[#C59F53]" />
-                          <span>
-                            {city}, {governorate}
-                          </span>
-                        </span>
-                        {compoundName && (
-                          <span className="px-2.5 py-0.5 rounded-md bg-[#C59F53] text-[#0C0E10] text-[11px] font-extrabold truncate max-w-[160px]">
-                            {compoundName}
-                          </span>
-                        )}
-                      </div>
+                    </ParallaxBackdrop>
+                    <div
+                      aria-hidden="true"
+                      className="absolute inset-0 bg-gradient-to-t from-[#0C1014]/90 via-[#0C1014]/20 to-transparent"
+                    />
+                    <div className="absolute top-4 start-4 px-3 py-1.5 rounded-full glass-dark text-[11px] font-bold text-white flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
+                      <span>
+                        {getListingSourceLabel(heroProperty.listing_source, locale)}
+                      </span>
                     </div>
 
-                    {/* Card Content */}
-                    <div className="p-5 space-y-3">
-                      {/* Source Provenance + Delivery Pill + Quality Score */}
-                      <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                        <span className="px-2 py-0.5 rounded bg-[#F4F2E9] text-[#12191B] font-bold border border-[#E4E0D2] inline-flex items-center gap-1">
-                          <FileCheck2 className="w-3 h-3 text-[#0B4A3A]" />
-                          <span>{sourceLabel}</span>
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-[#E8F1EE] text-[#0B4A3A] font-bold">
-                          {deliveryLabel}
-                        </span>
-                        <span className="font-extrabold text-[#12191B] tabular-nums">
-                          Q-Score: {property.quality_score ?? 94}%
-                        </span>
-                      </div>
-
-                      <div className="flex items-baseline justify-between gap-2">
-                        <div className="text-xl font-extrabold text-[#0B4A3A] tabular-nums">
+                    <div className="absolute bottom-4 start-4 end-4 bg-white/95 backdrop-blur-md text-[#0C1014] rounded-2xl p-4 border border-white/40 shadow-xl flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold text-[#054C4B] uppercase tracking-wider">
+                          {isAr ? heroProperty.city_ar : heroProperty.city} ·{" "}
                           {formatCurrency(
-                            property.price_egp,
-                            displayCurrency,
-                            locale
-                          )}
-                          {property.listing_type === "rent" && (
-                            <span className="text-xs font-semibold text-[#4A5558] ms-1">
-                              {dict.cards.perMonthRent}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[11px] font-bold text-[#4A5558] tabular-nums">
-                          {formatCurrency(
-                            Math.round(property.price_egp / property.area_sqm),
+                            heroProperty.price_egp,
                             displayCurrency,
                             locale,
                             true
                           )}
-                          /m²
+                        </div>
+                        <div className="text-sm font-extrabold text-[#0C1014] truncate mt-0.5">
+                          {isAr ? heroProperty.title_ar : heroProperty.title_en}
+                        </div>
+                      </div>
+                      <Link
+                        href={`/${locale}/properties/${heroProperty.slug}`}
+                        className="px-4 py-2 rounded-xl bg-daryx-teal-gradient text-white text-xs font-bold shrink-0 shadow-sm"
+                      >
+                        {isAr ? "استكشف" : "Explore"}
+                      </Link>
+                    </div>
+                  </div>
+                </TiltCard>
+              )}
+            </ScrollReveal>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= CHAPTER 2: FEATURED VERIFIED RESIDENCES ================= */}
+      <section className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
+        <ScrollReveal className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#054C4B] mb-2">
+              {isAr ? "01 / وحدات حية من قاعدة البيانات" : "01 / LIVE VERIFIED INVENTORY"}
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0C1014]">
+              {isAr ? "وحدات موثقة ومختارة" : "Featured Verified Residences"}
+            </h2>
+            <p className="text-sm text-[#626A68] mt-1.5 max-w-xl">
+              {isAr
+                ? "كل وحدة تعرض مصدر الإدراج بدقة مع إمكانية الحفظ الفوري والمقارنة."
+                : "Every residence discloses its exact supplier provenance and verification check."}
+            </p>
+          </div>
+          <Link
+            href={`/${locale}/buy`}
+            className="text-sm font-bold text-[#054C4B] hover:underline inline-flex items-center gap-1.5"
+          >
+            <span>
+              {isAr ? "تصفح جميع عقارات البيع" : "Browse all properties for sale"}
+            </span>
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+        </ScrollReveal>
+
+        <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+          {featuredProperties.map((property) => {
+            const title = isAr ? property.title_ar : property.title_en;
+            const city = isAr ? property.city_ar : property.city;
+            const coverUrl =
+              property.media?.[0]?.public_url ||
+              "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1200&q=80";
+            const sourceLabel = getListingSourceLabel(
+              property.listing_source,
+              locale
+            );
+            const verMeta = getVerificationBadgeMeta(
+              property.verification_level,
+              locale
+            );
+            const deliveryLabel = getDeliveryStatusLabel(
+              property.delivery_status,
+              locale
+            );
+            const isSaved = favoriteIds.has(property.id);
+
+            return (
+              <StaggerItem key={property.id}>
+                <TiltCard maxTilt={3}>
+                  <article className="bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden hover:border-[#054C4B] hover:shadow-xl transition-all duration-300 flex flex-col justify-between h-full">
+                    <div>
+                      <div className="relative aspect-[16/10] w-full bg-[#F1EEE6] overflow-hidden">
+                        <Link
+                          href={`/${locale}/properties/${property.slug}`}
+                          className="block w-full h-full"
+                        >
+                          <Image
+                            src={coverUrl}
+                            alt={title}
+                            fill
+                            sizes="(max-width: 768px) 100vw, 33vw"
+                            className="object-cover hover:scale-105 transition-transform duration-500"
+                          />
+                        </Link>
+                        <span className="absolute top-3 start-3 px-2.5 py-1 rounded-lg bg-[#0C1014]/85 backdrop-blur-sm text-white text-[11px] font-bold">
+                          {property.listing_type === "rent"
+                            ? isAr
+                              ? "للإيجار"
+                              : "For Rent"
+                            : isAr
+                            ? "للبيع"
+                            : "For Sale"}{" "}
+                          · {deliveryLabel}
                         </span>
+                        <button
+                          type="button"
+                          onClick={(e) => toggleFavorite(e, property.id)}
+                          aria-label={isAr ? "حفظ العقار" : "Save property"}
+                          className={`absolute top-3 end-3 w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-all cursor-pointer ${
+                            isSaved
+                              ? "bg-[#B43A36] text-white shadow-md"
+                              : "bg-white/90 text-[#0C1014] hover:bg-white"
+                          }`}
+                        >
+                          <Heart
+                            className={`w-4 h-4 ${isSaved ? "fill-current" : ""}`}
+                          />
+                        </button>
                       </div>
 
-                      {/* MENA Developer Installment Bar */}
-                      {monthlyInstallment && (
-                        <div className="px-3 py-2 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] flex items-center justify-between text-xs">
-                          <span className="font-semibold text-[#12191B]">
-                            10% {dict.cards.downPayment} •{" "}
-                            {property.installment_years} {dict.cards.years}
-                          </span>
-                          <span className="font-extrabold text-[#0B4A3A] tabular-nums">
+                      <div className="p-5 space-y-3">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className="text-xl font-extrabold text-[#0C1014] tabular-nums">
                             {formatCurrency(
-                              monthlyInstallment,
+                              property.price_egp,
+                              displayCurrency,
+                              locale
+                            )}
+                            {property.listing_type === "rent" && (
+                              <span className="text-xs font-medium text-[#626A68] ms-1">
+                                /{isAr ? "شهرياً" : "mo"}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-xs text-[#626A68] tabular-nums">
+                            {formatCurrency(
+                              Math.round(property.price_egp / property.area_sqm),
                               displayCurrency,
                               locale,
                               true
-                            )}{" "}
-                            {dict.cards.monthly}
+                            )}
+                            /m²
                           </span>
                         </div>
-                      )}
 
-                      <Link
-                        href={`/${locale}/properties/${property.slug}`}
-                        className="block text-base font-bold text-[#12191B] group-hover:text-[#0B4A3A] transition-colors line-clamp-1"
-                      >
-                        {title}
-                      </Link>
+                        <Link
+                          href={`/${locale}/properties/${property.slug}`}
+                          className="block text-base font-bold text-[#0C1014] hover:text-[#054C4B] line-clamp-1"
+                        >
+                          {title}
+                        </Link>
 
-                      {/* Architectural Specs Row */}
-                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E4E0D2] text-xs text-[#4A5558]">
-                        <div className="inline-flex items-center gap-1.5 font-semibold">
-                          <BedDouble className="w-4 h-4 text-[#0B4A3A]" />
-                          <span>
-                            {property.bedrooms} {dict.cards.beds}
-                          </span>
+                        <div className="text-xs text-[#626A68] flex items-center gap-1">
+                          <MapPin className="w-3.5 h-3.5 text-[#054C4B]" />
+                          <span>{city}</span>
                         </div>
-                        <div className="inline-flex items-center gap-1.5 font-semibold">
-                          <Bath className="w-4 h-4 text-[#0B4A3A]" />
-                          <span>
-                            {property.bathrooms} {dict.cards.baths}
+
+                        <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#DDD9CF] text-xs text-[#626A68] font-semibold">
+                          <span className="inline-flex items-center gap-1">
+                            <BedDouble className="w-3.5 h-3.5 text-[#0C1014]" />
+                            {property.bedrooms} {isAr ? "غرف" : "Beds"}
                           </span>
-                        </div>
-                        <div className="inline-flex items-center gap-1.5 font-semibold">
-                          <Maximize2 className="w-4 h-4 text-[#C59F53]" />
-                          <span className="tabular-nums">
-                            {property.area_sqm} {dict.cards.sqm}
+                          <span className="inline-flex items-center gap-1">
+                            <Bath className="w-3.5 h-3.5 text-[#0C1014]" />
+                            {property.bathrooms} {isAr ? "حمام" : "Baths"}
+                          </span>
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Maximize2 className="w-3.5 h-3.5 text-[#0C1014]" />
+                            {property.area_sqm} m²
                           </span>
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Card Footer: Shortlist Compare + Inspect CTA */}
-                  <div className="px-5 py-3.5 bg-[#F4F2E9]/65 border-t border-[#E4E0D2] flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleCompare(property.id)}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
-                        isCompared
-                          ? "bg-[#12191B] text-[#C59F53] border-[#12191B]"
-                          : "bg-white text-[#12191B] border-[#E4E0D2] hover:border-[#12191B]"
-                      }`}
-                    >
-                      <Scale className="w-3.5 h-3.5" />
-                      <span>
-                        {isCompared
-                          ? dict.cards.compareAdded
-                          : dict.cards.compareAdd}
+                    <div className="px-5 py-3 bg-[#F1EEE6]/70 border-t border-[#DDD9CF] flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-semibold text-[#0C1014] inline-flex items-center gap-1 truncate">
+                        <FileCheck2 className="w-3.5 h-3.5 text-[#054C4B] shrink-0" />
+                        <span className="truncate">{sourceLabel}</span>
                       </span>
-                    </button>
-
-                    <Link
-                      href={`/${locale}/properties/${property.slug}`}
-                      className="px-3.5 py-1.5 rounded-lg bg-[#0B4A3A] hover:bg-[#08382B] text-white text-xs font-bold transition-colors"
-                    >
-                      {dict.cards.viewDetails} →
-                    </Link>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
-          {/* Right 5 Columns: Sticky Interactive OpenStreetMap / Leaflet */}
-          <div
-            id="map-explorer"
-            className="lg:col-span-5 lg:sticky lg:top-24 space-y-4"
-          >
-            <div className="p-4 rounded-2xl bg-[#12191B] text-white border border-[#222B2E] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Compass className="w-5 h-5 text-[#C59F53]" />
-                <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-[#C59F53]">
-                    {isAr
-                      ? "رادار داريكس الجغرافي (سياسة دقة الموقع)"
-                      : "Daryx Geospatial Radar (Privacy-Aware Pins)"}
-                  </div>
-                  <div className="text-xs text-[#F4F2E9]/75">
-                    {isAr
-                      ? "مرر فوق أي وحدة أو اضغط على مؤشر السعر"
-                      : "Hover any residence card or click a price pin"}
-                  </div>
-                </div>
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#0B4A3A] text-[11px] font-bold text-white">
-                PostGIS Ready
-              </span>
-            </div>
-
-            <DynamicPropertyMap
-              properties={filteredProperties}
-              locale={locale}
-              selectedId={activeMapId}
-              onSelectProperty={(prop) => setActiveMapId(prop.id)}
-              heightClass="h-[580px]"
-            />
-          </div>
-        </div>
+                      <span
+                        title={verMeta.whatWasChecked}
+                        className="font-bold text-[#054C4B] inline-flex items-center gap-1 shrink-0"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{isAr ? "موثق" : "Checked"}</span>
+                      </span>
+                    </div>
+                  </article>
+                </TiltCard>
+              </StaggerItem>
+            );
+          })}
+        </StaggerGrid>
       </section>
 
-      {/* ================= PREMIER COMPOUNDS & DEVELOPERS DIRECTORY ================= */}
-      <section
-        id="compounds"
-        className="bg-[#12191B] text-white py-16 border-t border-[#222B2E]"
-      >
-        <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+      {/* ================= CHAPTER 3: LIVE AREA PRICE INDICES (100% SUPABASE) ================= */}
+      <section className="bg-daryx-cream-gradient border-y border-[#DDD9CF] py-16 lg:py-20">
+        <div className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8">
+          <ScrollReveal className="flex items-end justify-between gap-4 mb-10">
             <div>
-              <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#C59F53] mb-1 inline-flex items-center gap-2">
-                <Layers className="w-4 h-4" />
-                <span>
-                  {isAr
-                    ? "دليل الكمبوندات والمطورين العقاريين الموثقين"
-                    : "VERIFIED DEVELOPER MASTERPLANS"}
-                </span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
-                {isAr
-                  ? "أرقى المجتمعات المعمارية في مصر"
-                  : "Signature Architectural Compounds"}
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#054C4B] mb-2">
+                {isAr ? "02 / مؤشرات المناطق الحية" : "02 / LIVE MARKET INDICES"}
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0C1014]">
+                {isAr ? "استكشف أبرز المناطق" : "Explore High-Growth Areas"}
               </h2>
+              <p className="text-sm text-[#626A68] mt-1.5">
+                {isAr
+                  ? "بيانات حقيقية لوسيط سعر المتر ونسبة النمو السنوي مباشرة من قاعدة البيانات."
+                  : "Real-time asking price medians per m² and YoY growth streamed directly from DARYX indices."}
+              </p>
             </div>
-
             <Link
-              href={`/${locale}/intelligence`}
-              className="text-xs font-bold text-[#C59F53] hover:underline"
+              href={`/${locale}/areas`}
+              className="text-sm font-bold text-[#054C4B] hover:underline"
             >
-              {isAr
-                ? "عرض تقييمات السكان ومؤشرات الأسعار ←"
-                : "Read Verified Resident Compound Reviews →"}
+              {isAr ? "كل المناطق ←" : "All Areas →"}
             </Link>
-          </div>
+          </ScrollReveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {compounds.map((compound) => {
-              const name = isAr ? compound.name_ar : compound.name_en;
-              const dev = isAr ? compound.developer_ar : compound.developer_en;
-              const city = isAr ? compound.city_ar : compound.city;
-              const desc = isAr
-                ? compound.description_ar
-                : compound.description_en;
-
-              return (
-                <div
-                  key={compound.id}
-                  onClick={() => {
-                    setSelectedCity(compound.city);
-                    document
-                      .getElementById("catalog")
-                      ?.scrollIntoView({ behavior: "smooth" });
-                  }}
-                  className="group rounded-2xl overflow-hidden bg-[#0C0E10] border border-[#222B2E] hover:border-[#C59F53] transition-all cursor-pointer flex flex-col justify-between"
+          <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {liveAreas.map((area) => (
+              <StaggerItem key={area.id}>
+                <Link
+                  href={`/${locale}/buy?q=${encodeURIComponent(area.city_en)}`}
+                  className="group block bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden hover:border-[#054C4B] hover:shadow-lg transition-all h-full"
                 >
-                  <div>
-                    <div className="relative h-44 w-full overflow-hidden">
-                      <Image
-                        src={compound.cover_image}
-                        alt={name}
-                        fill
-                        sizes="(max-width: 768px) 100vw, 25vw"
-                        className="object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#0C0E10] via-transparent to-black/30" />
-                      <span className="absolute top-3 start-3 px-2.5 py-1 rounded-md bg-[#C59F53] text-[#0C0E10] text-[11px] font-extrabold">
-                        {dev}
-                      </span>
-                      <span className="absolute bottom-3 start-3 text-xs font-semibold text-[#F4F2E9]">
-                        {city} • {compound.delivery_year}
-                      </span>
-                    </div>
-
-                    <div className="p-5 space-y-2">
-                      <h3 className="text-lg font-extrabold text-white group-hover:text-[#C59F53] transition-colors">
-                        {name}
-                      </h3>
-                      <p className="text-xs text-[#F4F2E9]/70 line-clamp-2 leading-relaxed">
-                        {desc}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="px-5 py-3.5 border-t border-[#222B2E] flex items-center justify-between text-xs">
-                    <div>
-                      <span className="text-[#F4F2E9]/60 block text-[10px]">
-                        {isAr ? "يبدأ من (سعر عرض)" : "Asking From"}
-                      </span>
-                      <span className="font-extrabold text-[#C59F53] tabular-nums">
-                        {formatCurrency(
-                          compound.min_price_egp,
-                          displayCurrency,
-                          locale,
-                          true
-                        )}
-                      </span>
-                    </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-[#0B4A3A] text-white font-bold">
-                      {compound.min_down_payment_pct}% {dict.cards.downPayment}{" "}
-                      / {compound.max_installment_years} {dict.cards.years}
+                  <div className="relative h-44 w-full bg-[#F1EEE6] overflow-hidden">
+                    <Image
+                      src={area.image}
+                      alt={isAr ? area.city_ar : area.city_en}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 25vw"
+                      className="object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <span className="absolute top-3 end-3 px-2.5 py-1 rounded-full bg-daryx-teal-gradient text-white text-[11px] font-bold tabular-nums shadow-sm">
+                      +{Number(area.yoy_change_pct).toFixed(1)}% YoY
                     </span>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                  <div className="p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-extrabold text-base text-[#0C1014] group-hover:text-[#054C4B]">
+                        {isAr ? area.city_ar : area.city_en}
+                      </h3>
+                      <span className="text-[11px] font-semibold text-[#626A68] tabular-nums">
+                        {area.listingCount} {isAr ? "وحدة" : "units"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#626A68]">
+                      {isAr ? "فترة المؤشر:" : "Index period:"} {area.period_label}
+                    </p>
+                    <div className="pt-2 border-t border-[#DDD9CF] text-xs font-bold text-[#054C4B] tabular-nums">
+                      {isAr ? "وسيط السعر:" : "Median Asking:"}{" "}
+                      {formatCurrency(area.median_asking_price_sqm, displayCurrency, locale)} / m²
+                    </div>
+                  </div>
+                </Link>
+              </StaggerItem>
+            ))}
+          </StaggerGrid>
         </div>
       </section>
 
-      {/* ================= SHARED SHORTLIST & CO-BUYER COMPARISON DRAWER (Section 4.1) ================= */}
-      {isCompareOpen && (
-        <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="bg-white text-[#0C0E10] w-full max-w-5xl rounded-2xl border border-[#E4E0D2] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="px-6 py-4 bg-[#12191B] text-white flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <Scale className="w-5 h-5 text-[#C59F53]" />
+      {/* ================= CHAPTER 4: NEW DEVELOPER PROJECTS ================= */}
+      <section className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
+        <ScrollReveal className="flex items-end justify-between gap-4 mb-10">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#054C4B] mb-2">
+              {isAr ? "03 / السوق الأولي والمطورون" : "03 / PRIMARY DEVELOPER LAUNCHES"}
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#0C1014]">
+              {isAr ? "المشاريع الجديدة والكمبوندات" : "Featured New Projects"}
+            </h2>
+            <p className="text-sm text-[#626A68] mt-1.5">
+              {isAr
+                ? "مشاريع المطورين الموثقة بخطط سداد حتى 10 سنوات."
+                : "Verified primary-market developer communities with structured payment plans."}
+            </p>
+          </div>
+          <Link
+            href={`/${locale}/projects`}
+            className="text-sm font-bold text-[#054C4B] hover:underline"
+          >
+            {isAr ? "دليل المشاريع ←" : "View All Projects →"}
+          </Link>
+        </ScrollReveal>
+
+        <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {compounds.map((c) => (
+            <StaggerItem key={c.id}>
+              <Link
+                href={`/${locale}/projects?q=${encodeURIComponent(c.name_en)}`}
+                className="group bg-white rounded-2xl border border-[#DDD9CF] overflow-hidden hover:border-[#054C4B] hover:shadow-lg transition-all flex flex-col justify-between h-full"
+              >
                 <div>
-                  <h3 className="text-base sm:text-lg font-extrabold">
-                    {isAr
-                      ? "مقارنة الوحدات والقائمة المشتركة مع العائلة / الشريك"
-                      : "Collaborative Co-Buyer Shortlist & Comparison"}
-                  </h3>
-                  <p className="text-[11px] text-[#F4F2E9]/70">
-                    {isAr
-                      ? "ملاحظاتك الخاصة محفوظة محلياً ولا تظهر للعامة إلا عند مشاركة الرابط."
-                      : "Your private pros/cons notes are isolated to your shortlist session."}
-                  </p>
+                  <div className="relative h-44 w-full bg-[#F1EEE6] overflow-hidden">
+                    <Image
+                      src={c.cover_image}
+                      alt={isAr ? c.name_ar : c.name_en}
+                      fill
+                      sizes="(max-width: 768px) 100vw, 25vw"
+                      className="object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <span className="absolute top-3 start-3 px-2.5 py-1 rounded-lg bg-[#0C1014]/90 text-white text-[11px] font-bold">
+                      {isAr ? c.developer_ar : c.developer_en}
+                    </span>
+                  </div>
+                  <div className="p-4 space-y-1.5">
+                    <h3 className="font-extrabold text-base text-[#0C1014] group-hover:text-[#054C4B]">
+                      {isAr ? c.name_ar : c.name_en}
+                    </h3>
+                    <p className="text-xs text-[#626A68]">
+                      {isAr ? c.city_ar : c.city} · {isAr ? "استلام" : "Delivery"}{" "}
+                      {c.delivery_year}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(window.location.href);
-                    setSavedSearchNotice(
-                      isAr
-                        ? "تم نسخ رابط القائمة المشتركة"
-                        : "Shortlist link copied!"
-                    );
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-[#0B4A3A] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Share2 className="w-3.5 h-3.5 text-[#C59F53]" />
-                  <span>{isAr ? "مشاركة مع شريك" : "Share with Co-Buyer"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsCompareOpen(false)}
-                  className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+                <div className="px-4 py-3 bg-[#F1EEE6]/60 border-t border-[#DDD9CF] flex items-center justify-between text-xs">
+                  <span className="font-extrabold text-[#0C1014] tabular-nums">
+                    {formatCurrency(
+                      c.min_price_egp,
+                      displayCurrency,
+                      locale,
+                      true
+                    )}
+                  </span>
+                  <span className="font-bold text-[#054C4B]">
+                    {c.min_down_payment_pct}% / {c.max_installment_years}Y
+                  </span>
+                </div>
+              </Link>
+            </StaggerItem>
+          ))}
+        </StaggerGrid>
+      </section>
+
+      {/* ================= CHAPTER 5: STORYTELLING TRUST & SUPPLIER CTA ================= */}
+      <section className="max-w-[1360px] w-full mx-auto px-4 sm:px-6 lg:px-8 pb-20">
+        <ScrollReveal className="rounded-3xl bg-daryx-dark-gradient text-white p-8 sm:p-12 lg:p-14 shadow-2xl space-y-10">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
+            <div className="lg:col-span-8 space-y-3">
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-300">
+                {isAr ? "04 / معيار داريكس للثقة" : "04 / THE DARYX STANDARD"}
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                {isAr
+                  ? "صُممت لتنهي فوضى السوق العقاري في مصر والمنطقة."
+                  : "Engineered to end real-estate ambiguity."}
+              </h2>
             </div>
-
-            <div className="p-6 overflow-x-auto">
-              {comparedProperties.length === 0 ? (
-                <p className="text-sm text-[#4A5558] text-center py-8">
-                  {isAr
-                    ? "اختر حتى ٣ وحدات عقارية للمقارنة وإضافة ملاحظاتك."
-                    : "Select up to 3 properties to compare and add private co-buyer notes."}
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-                  {comparedProperties.map((p) => (
-                    <div
-                      key={p.id}
-                      className="p-4 rounded-xl bg-[#F4F2E9] border border-[#E4E0D2] space-y-3 flex flex-col justify-between"
-                    >
-                      <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <h4 className="font-extrabold text-sm text-[#12191B]">
-                            {isAr ? p.title_ar : p.title_en}
-                          </h4>
-                          <button
-                            type="button"
-                            onClick={() => toggleCompare(p.id)}
-                            className="text-xs text-[#4A5558] hover:text-red-600 cursor-pointer"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                        <div className="text-lg font-extrabold text-[#0B4A3A] tabular-nums">
-                          {formatCurrency(p.price_egp, displayCurrency, locale)}
-                        </div>
-                        <div className="space-y-1.5 text-xs border-t border-[#E4E0D2] pt-2">
-                          <div className="flex justify-between">
-                            <span className="text-[#4A5558]">
-                              {isAr ? "مصدر الإدراج" : "Source"}
-                            </span>
-                            <span className="font-bold">
-                              {getListingSourceLabel(p.listing_source, locale)}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-[#4A5558]">
-                              {isAr ? "الموقع" : "Location"}
-                            </span>
-                            <span className="font-bold">
-                              {isAr ? p.city_ar : p.city}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-[#4A5558]">
-                              {isAr ? "المساحة" : "Area"}
-                            </span>
-                            <span className="font-bold tabular-nums">
-                              {p.area_sqm} m²
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-[#4A5558]">
-                              {isAr ? "سعر المتر" : "Price / m²"}
-                            </span>
-                            <span className="font-bold tabular-nums">
-                              {formatCurrency(
-                                Math.round(p.price_egp / p.area_sqm),
-                                displayCurrency,
-                                locale
-                              )}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-[#4A5558]">
-                              {isAr ? "الاستلام" : "Delivery"}
-                            </span>
-                            <span className="font-bold text-[#0B4A3A]">
-                              {getDeliveryStatusLabel(
-                                p.delivery_status,
-                                locale
-                              )}
-                            </span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span className="text-[#4A5558]">
-                              {isAr ? "التشطيب" : "Finishing"}
-                            </span>
-                            <span className="font-bold">
-                              {isAr ? p.finishing_ar : p.finishing}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Private Co-Buyer Pros/Cons Note */}
-                        <div className="pt-2 border-t border-[#E4E0D2]">
-                          <label className="block text-[10px] font-bold uppercase text-[#4A5558] mb-1">
-                            {isAr
-                              ? "ملاحظات خاصة (المميزات والعيوب)"
-                              : "Private Co-Buyer Notes (Pros / Cons)"}
-                          </label>
-                          <textarea
-                            rows={2}
-                            value={coBuyerNotes[p.id] ?? ""}
-                            onChange={(e) =>
-                              handleSaveNote(p.id, e.target.value)
-                            }
-                            placeholder={
-                              isAr
-                                ? "أضف ملاحظة خاصة لك ولشريكك..."
-                                : "Add private note on orientation, payment plan..."
-                            }
-                            className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-[#E4E0D2] text-xs"
-                          />
-                        </div>
-                      </div>
-
-                      <Link
-                        href={`/${locale}/properties/${p.slug}`}
-                        onClick={() => setIsCompareOpen(false)}
-                        className="block w-full py-2 rounded-lg bg-[#0B4A3A] text-white text-center text-xs font-bold"
-                      >
-                        {dict.cards.viewDetails}
-                      </Link>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="lg:col-span-4 flex lg:justify-end">
+              <Link
+                href={`/${locale}/apply-to-supply`}
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white text-[#0C1014] hover:bg-[#F7F4EC] text-sm font-extrabold shadow-lg transition-colors"
+              >
+                <Building2 className="w-4 h-4 text-[#054C4B]" />
+                <span>
+                  {isAr ? "تقدم بطلب لإدراج عقارك" : "List a Property on DARYX"}
+                </span>
+              </Link>
             </div>
           </div>
-        </div>
-      )}
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="glass-dark rounded-2xl p-6 space-y-3">
+              <ShieldCheck className="w-6 h-6 text-emerald-300" />
+              <h3 className="font-extrabold text-lg text-white">
+                {isAr ? "مصدر الإدراج واضح دائماً" : "Explicit Source Provenance"}
+              </h3>
+              <p className="text-sm text-white/75 leading-relaxed">
+                {isAr
+                  ? "نفرق بوضوح بين المالك المباشر والوسيط والوكالة والمطور، ونوضح ما تم فحصه وتاريخ آخر تأكيد للإتاحة."
+                  : "Every listing states whether it is Owner, Broker, Agency, or Developer listed and exactly what was checked."}
+              </p>
+            </div>
+
+            <div className="glass-dark rounded-2xl p-6 space-y-3">
+              <TrendingUp className="w-6 h-6 text-emerald-300" />
+              <h3 className="font-extrabold text-lg text-white">
+                {isAr ? "مؤشرات سوق شفافة" : "Live Market Intelligence"}
+              </h3>
+              <p className="text-sm text-white/75 leading-relaxed">
+                {isAr
+                  ? "تتبع متوسط سعر المتر وتوقعات العائد الإيجاري وحاسبة التمويل العقاري بأرقام حية قابلة للمقارنة."
+                  : "Track asking-price medians, rental yields, and mortgage affordability with real live numbers."}
+              </p>
+            </div>
+
+            <div className="glass-dark rounded-2xl p-6 space-y-3">
+              <Compass className="w-6 h-6 text-emerald-300" />
+              <h3 className="font-extrabold text-lg text-white">
+                {isAr ? "تجربة تفاعلية متكاملة" : "Seamless Web & Mobile Sync"}
+              </h3>
+              <p className="text-sm text-white/75 leading-relaxed">
+                {isAr
+                  ? "المحفوظات والمواعيد والرسائل تتزامن لحظياً بين الموقع وتطبيق داريكس على أندرويد."
+                  : "Your saved homes, viewing appointments, and inquiries sync in real time across Web and Daryx Mobile."}
+              </p>
+            </div>
+          </div>
+        </ScrollReveal>
+      </section>
 
       <Footer locale={locale} />
     </div>
