@@ -9,9 +9,7 @@ import {
   Heart,
   KeyRound,
   LogOut,
-  MessageSquare,
   Plus,
-  Send,
   Shield,
   Trash2,
   User,
@@ -46,16 +44,7 @@ interface SavedSearchRow {
   alert_frequency: string;
 }
 
-interface MessageRow {
-  id: string;
-  sender_name: string | null;
-  sender_role: string | null;
-  body: string;
-  created_at: string;
-}
-
 interface FavoriteProp {
-  id: string;
   property_id: string;
   property?: {
     slug: string;
@@ -67,8 +56,9 @@ interface FavoriteProp {
 }
 
 /**
- * Section 15.1 (A) & 15.7 — Customer Account Portal (100% Live Supabase CRUD)
- * - Strictly ZERO dashboard or Pro workspace link inside the customer account menu!
+ * Customer Account Portal — 100% Live Supabase CRUD
+ * - Profile, Saved Homes & Search Alerts, Viewings, Privacy & Security
+ * - Strictly ZERO Pro/Ops dashboard links & ZERO Messages tab.
  */
 export function CustomerAccountPortal({ locale }: { locale: Locale }) {
   const isAr = locale === "ar";
@@ -82,30 +72,23 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
   const [profile, setProfile] = useState<CustomerProfile | null>(null);
   const [authUserId, setAuthUserId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "profile" | "saved" | "viewings" | "messages" | "security"
+    "profile" | "saved" | "viewings" | "security"
   >("profile");
 
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
   const [savedSearches, setSavedSearches] = useState<SavedSearchRow[]>([]);
   const [favorites, setFavorites] = useState<FavoriteProp[]>([]);
-  const [messages, setMessages] = useState<MessageRow[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Editable Profile fields
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Create Saved Search fields
   const [searchName, setSearchName] = useState("");
   const [searchCity, setSearchCity] = useState("New Cairo");
-  const [searchMode, setSearchMode] = useState<"buy" | "rent">("buy");
+  const [searchMode] = useState<"buy" | "rent">("buy");
   const [searchFreq, setSearchFreq] = useState<"instant" | "daily" | "weekly">("daily");
 
-  // Message composer
-  const [newMessage, setNewMessage] = useState("");
-
-  // Password update
   const [newPassword, setNewPassword] = useState("");
 
   const showToast = (msg: string) => {
@@ -125,6 +108,19 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
     }
 
     setAuthUserId(user.id);
+
+    // Merge any local guest favorites into Supabase public.favorites
+    try {
+      const localFavs = JSON.parse(localStorage.getItem("daryx_favorites") || "[]");
+      if (Array.isArray(localFavs) && localFavs.length > 0) {
+        await supabase.from("favorites").upsert(
+          localFavs.map((pid: string) => ({ user_id: user.id, property_id: pid })),
+          { onConflict: "user_id,property_id" }
+        );
+      }
+    } catch {
+      // ignore storage errors
+    }
 
     const { data: prof } = await supabase
       .from("profiles")
@@ -150,12 +146,12 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
     setEditName(resolvedProf.full_name || "");
     setEditPhone(resolvedProf.phone || "");
 
-    const [{ data: appts }, { data: searches }, { data: favs }, { data: msgs }] =
+    const [{ data: appts }, { data: searches }, { data: favs }] =
       await Promise.all([
         supabase
           .from("appointments")
           .select("*")
-          .or(`customer_email.eq.${user.email},customer_id.eq.${user.id}`)
+          .eq("customer_email", user.email || "")
           .order("scheduled_at", { ascending: true }),
         supabase
           .from("saved_searches")
@@ -164,19 +160,15 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
           .order("created_at", { ascending: false }),
         supabase
           .from("favorites")
-          .select("id, property_id, property:properties(slug, title_en, title_ar, city, price_egp)")
+          .select(
+            "property_id, property:properties(slug, title_en, title_ar, city, price_egp)"
+          )
           .eq("user_id", user.id),
-        supabase
-          .from("messages")
-          .select("id, sender_name, sender_role, body, created_at")
-          .order("created_at", { ascending: false })
-          .limit(20),
       ]);
 
     setAppointments((appts || []) as AppointmentRow[]);
     setSavedSearches((searches || []) as SavedSearchRow[]);
     setFavorites((favs || []) as unknown as FavoriteProp[]);
-    setMessages((msgs || []) as MessageRow[]);
     setLoading(false);
   };
 
@@ -266,9 +258,25 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
     showToast(isAr ? "تم حذف البحث المحفوظ" : "Saved search removed");
   };
 
-  const handleRemoveFavorite = async (id: string) => {
-    await supabase.from("favorites").delete().eq("id", id);
-    setFavorites((prev) => prev.filter((f) => f.id !== id));
+  const handleRemoveFavorite = async (propertyId: string) => {
+    if (!authUserId) return;
+    await supabase
+      .from("favorites")
+      .delete()
+      .eq("user_id", authUserId)
+      .eq("property_id", propertyId);
+    setFavorites((prev) => prev.filter((f) => f.property_id !== propertyId));
+    try {
+      const localFavs: string[] = JSON.parse(
+        localStorage.getItem("daryx_favorites") || "[]"
+      );
+      localStorage.setItem(
+        "daryx_favorites",
+        JSON.stringify(localFavs.filter((id) => id !== propertyId))
+      );
+    } catch {
+      // ignore
+    }
     showToast(isAr ? "تمت الإزالة من المحفوظات" : "Removed from saved homes");
   };
 
@@ -297,25 +305,6 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
         ? "تم تأجيل الموعد ليومين"
         : "Viewing rescheduled (+48h)"
     );
-  };
-
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMessage.trim() || !profile) return;
-    const { data, error } = await supabase
-      .from("messages")
-      .insert({
-        sender_name: profile.full_name,
-        sender_role: "buyer",
-        body: newMessage.trim(),
-      })
-      .select("id, sender_name, sender_role, body, created_at")
-      .single();
-    if (!error && data) {
-      setMessages((prev) => [data as MessageRow, ...prev]);
-      setNewMessage("");
-      showToast(isAr ? "تم إرسال رسالتك إلى المستشار" : "Message sent to advisor");
-    }
   };
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
@@ -369,7 +358,7 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
               <p className="text-xs text-[#626A68]">
                 {isAr
                   ? "نفس الحساب يعمل على الموقع وتطبيق الموبايل لحفظ الوحدات وطلبات المعاينة."
-                  : "One customer account across DARYX Web & Mobile for favorites, saved searches, viewings, and inbox."}
+                  : "One customer account across DARYX Web & Mobile for favorites, saved searches, and viewings."}
               </p>
             </div>
 
@@ -513,9 +502,18 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
                 {(
                   [
                     { id: "profile", icon: User, en: "My Profile", ar: "ملفي الشخصي" },
-                    { id: "saved", icon: Heart, en: `Saved (${favorites.length + savedSearches.length})`, ar: `المحفوظات (${favorites.length + savedSearches.length})` },
-                    { id: "viewings", icon: Calendar, en: `My Viewings (${appointments.length})`, ar: `معايناتي (${appointments.length})` },
-                    { id: "messages", icon: MessageSquare, en: `My Messages (${messages.length})`, ar: `رسائلي (${messages.length})` },
+                    {
+                      id: "saved",
+                      icon: Heart,
+                      en: `Saved (${favorites.length + savedSearches.length})`,
+                      ar: `المحفوظات (${favorites.length + savedSearches.length})`,
+                    },
+                    {
+                      id: "viewings",
+                      icon: Calendar,
+                      en: `My Viewings (${appointments.length})`,
+                      ar: `معايناتي (${appointments.length})`,
+                    },
                     { id: "security", icon: Shield, en: "Privacy & Security", ar: "الخصوصية والأمان" },
                   ] as const
                 ).map((item) => {
@@ -627,7 +625,7 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
                       <div className="space-y-2.5">
                         {favorites.map((fav) => (
                           <div
-                            key={fav.id}
+                            key={fav.property_id}
                             className="p-4 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] flex items-center justify-between gap-3 text-xs"
                           >
                             <div>
@@ -646,7 +644,7 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
                             </div>
                             <button
                               type="button"
-                              onClick={() => handleRemoveFavorite(fav.id)}
+                              onClick={() => handleRemoveFavorite(fav.property_id)}
                               className="p-2 rounded-lg text-[#B43A36] hover:bg-[#B43A36]/10 cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -801,53 +799,6 @@ export function CustomerAccountPortal({ locale }: { locale: Locale }) {
                       ))}
                     </div>
                   )}
-                </div>
-              )}
-
-              {activeTab === "messages" && (
-                <div className="space-y-4">
-                  <h2 className="text-xl font-extrabold text-[#0C1014]">
-                    {isAr ? "المحادثات مع المستشارين" : "Direct Messages"}
-                  </h2>
-                  <form onSubmit={handleSendMessage} className="flex gap-2">
-                    <input
-                      type="text"
-                      required
-                      value={newMessage}
-                      onChange={(e) => setNewMessage(e.target.value)}
-                      placeholder={
-                        isAr
-                          ? "اكتب رسالتك للمستشار العقاري..."
-                          : "Write a message to your DARYX advisor..."
-                      }
-                      className="flex-1 px-4 py-2.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs"
-                    />
-                    <button
-                      type="submit"
-                      className="px-4 py-2.5 rounded-xl bg-daryx-teal-gradient text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{isAr ? "إرسال" : "Send"}</span>
-                    </button>
-                  </form>
-                  <div className="space-y-2.5 max-h-80 overflow-y-auto">
-                    {messages.map((m) => (
-                      <div
-                        key={m.id}
-                        className="p-3.5 rounded-xl bg-[#F7F4EC] border border-[#DDD9CF] text-xs space-y-1"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[#054C4B]">
-                            {m.sender_name || "DARYX Advisor"} ({m.sender_role || "advisor"})
-                          </span>
-                          <span className="text-[10px] text-[#626A68]">
-                            {new Date(m.created_at).toLocaleString()}
-                          </span>
-                        </div>
-                        <p className="text-[#0C1014]">{m.body}</p>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               )}
 

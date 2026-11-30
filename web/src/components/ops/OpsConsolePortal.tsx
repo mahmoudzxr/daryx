@@ -84,7 +84,6 @@ const OPS_TABS = [
   "Projects & Developers",
   "Community Moderation",
   "Subscriptions & Billing",
-  "Support Inbox",
   "Market Data Sources",
   "AI Quality & Review",
   "Audit Logs",
@@ -786,20 +785,6 @@ export function OpsConsolePortal({
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-
-        {activeTab === "Support Inbox" && (
-          <div className="space-y-2.5">
-            {messages.map((m) => (
-              <div key={m.id} className="bg-white rounded-2xl border border-[#DDD9CF] p-4 text-xs space-y-1">
-                <div className="flex justify-between font-bold text-[#054C4B]">
-                  <span>{m.sender_name || "User"} ({m.sender_role})</span>
-                  <span className="text-[#626A68]">{new Date(m.created_at).toLocaleString()}</span>
-                </div>
-                <p>{m.body}</p>
-              </div>
-            ))}
           </div>
         )}
 

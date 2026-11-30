@@ -92,7 +92,7 @@ export function LeadSubmissionCard({
         throw new Error(error.message);
       }
 
-      // If this is a viewing request, also persist to public.appointments so it syncs with Customer Account & /pro Calendar
+      // If this is a viewing request, also persist to public.appointments using exact schema columns
       if (inquiryType === "viewing") {
         const { data: authData } = await supabase.auth.getUser();
         const scheduledAt = viewingDate
@@ -100,15 +100,14 @@ export function LeadSubmissionCard({
           : new Date(Date.now() + 48 * 3600 * 1000).toISOString();
         await supabase.from("appointments").insert({
           property_id: propertyId,
-          customer_id: authData.user?.id ?? null,
-          supplier_id: brokerId,
+          customer_email:
+            email.trim() || authData.user?.email || "guest@daryx.eg",
           customer_name: name.trim(),
-          customer_phone: phone.trim(),
+          supplier_profile_id: brokerId,
           scheduled_at: scheduledAt,
           status: "requested",
-          notes:
-            message.trim() ||
-            `Viewing request for ${propertyTitle}`,
+          location_note: propertyTitle,
+          notes: `${message.trim() || "Viewing request"} (Phone: ${phone.trim()})`,
         });
       }
 

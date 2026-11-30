@@ -172,7 +172,6 @@ export function TiltCard({
               rotateX,
               rotateY,
               transformPerspective: 1000,
-              transformStyle: "preserve-3d",
             }
       }
       onPointerMove={handlePointerMove}

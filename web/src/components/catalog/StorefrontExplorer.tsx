@@ -23,7 +23,6 @@ import {
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import {
-  ParallaxBackdrop,
   ScrollReveal,
   StaggerGrid,
   StaggerItem,
@@ -115,6 +114,12 @@ export function StorefrontExplorer({
     else next.add(propertyId);
     setFavoriteIds(next);
 
+    try {
+      localStorage.setItem("daryx_favorites", JSON.stringify(Array.from(next)));
+    } catch {
+      // ignore storage errors
+    }
+
     if (userId) {
       const sb = supabase;
       if (isSaved) {
@@ -126,13 +131,10 @@ export function StorefrontExplorer({
       } else {
         await sb
           .from("favorites")
-          .upsert({ user_id: userId, property_id: propertyId });
-      }
-    } else {
-      try {
-        localStorage.setItem("daryx_favorites", JSON.stringify(Array.from(next)));
-      } catch {
-        // ignore
+          .upsert(
+            { user_id: userId, property_id: propertyId },
+            { onConflict: "user_id,property_id" }
+          );
       }
     }
 
@@ -440,59 +442,55 @@ export function StorefrontExplorer({
               </div>
             </ScrollReveal>
 
-            {/* Right 5 Columns: Parallax Architectural Showcase (100% Live Flagship Listing) */}
+            {/* Right 5 Columns: Clickable Architectural Showcase (100% Live Flagship Listing) */}
             <ScrollReveal className="lg:col-span-5" delay={0.12} y={28}>
               {heroProperty && (
-                <TiltCard maxTilt={3.5}>
-                  <div className="relative aspect-[4/4.3] w-full rounded-3xl overflow-hidden border border-white/20 shadow-2xl bg-[#0C1014]">
-                    <ParallaxBackdrop className="w-full h-full" distance={28}>
-                      <Image
-                        src={
-                          heroProperty.media?.[0]?.public_url ||
-                          "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1400&q=80"
-                        }
-                        alt={isAr ? heroProperty.title_ar : heroProperty.title_en}
-                        fill
-                        priority
-                        sizes="(max-width: 1024px) 100vw, 42vw"
-                        className="object-cover scale-105"
-                      />
-                    </ParallaxBackdrop>
-                    <div
-                      aria-hidden="true"
-                      className="absolute inset-0 bg-gradient-to-t from-[#0C1014]/90 via-[#0C1014]/20 to-transparent"
-                    />
-                    <div className="absolute top-4 start-4 px-3 py-1.5 rounded-full glass-dark text-[11px] font-bold text-white flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
-                      <span>
-                        {getListingSourceLabel(heroProperty.listing_source, locale)}
-                      </span>
-                    </div>
-
-                    <div className="absolute bottom-4 start-4 end-4 bg-white/95 backdrop-blur-md text-[#0C1014] rounded-2xl p-4 border border-white/40 shadow-xl flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="text-[11px] font-bold text-[#054C4B] uppercase tracking-wider">
-                          {isAr ? heroProperty.city_ar : heroProperty.city} ·{" "}
-                          {formatCurrency(
-                            heroProperty.price_egp,
-                            displayCurrency,
-                            locale,
-                            true
-                          )}
-                        </div>
-                        <div className="text-sm font-extrabold text-[#0C1014] truncate mt-0.5">
-                          {isAr ? heroProperty.title_ar : heroProperty.title_en}
-                        </div>
-                      </div>
-                      <Link
-                        href={`/${locale}/properties/${heroProperty.slug}`}
-                        className="px-4 py-2 rounded-xl bg-daryx-teal-gradient text-white text-xs font-bold shrink-0 shadow-sm"
-                      >
-                        {isAr ? "استكشف" : "Explore"}
-                      </Link>
-                    </div>
+                <Link
+                  href={`/${locale}/properties/${heroProperty.slug}`}
+                  className="group block relative aspect-[4/4.3] w-full rounded-3xl overflow-hidden border border-white/20 shadow-2xl bg-[#0C1014] hover:border-emerald-300/60 transition-all"
+                >
+                  <Image
+                    src={
+                      heroProperty.media?.[0]?.public_url ||
+                      "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1400&q=80"
+                    }
+                    alt={isAr ? heroProperty.title_ar : heroProperty.title_en}
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 42vw"
+                    className="object-cover group-hover:scale-105 transition-transform duration-700"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0C1014]/90 via-[#0C1014]/20 to-transparent"
+                  />
+                  <div className="absolute top-4 start-4 px-3 py-1.5 rounded-full glass-dark text-[11px] font-bold text-white flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>
+                      {getListingSourceLabel(heroProperty.listing_source, locale)}
+                    </span>
                   </div>
-                </TiltCard>
+
+                  <div className="absolute bottom-4 start-4 end-4 bg-white/95 backdrop-blur-md text-[#0C1014] rounded-2xl p-4 border border-white/40 shadow-xl flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold text-[#054C4B] uppercase tracking-wider">
+                        {isAr ? heroProperty.city_ar : heroProperty.city} ·{" "}
+                        {formatCurrency(
+                          heroProperty.price_egp,
+                          displayCurrency,
+                          locale,
+                          true
+                        )}
+                      </div>
+                      <div className="text-sm font-extrabold text-[#0C1014] truncate mt-0.5">
+                        {isAr ? heroProperty.title_ar : heroProperty.title_en}
+                      </div>
+                    </div>
+                    <span className="px-4 py-2 rounded-xl bg-daryx-teal-gradient text-white text-xs font-bold shrink-0 shadow-sm">
+                      {isAr ? "استكشف" : "Explore"}
+                    </span>
+                  </div>
+                </Link>
               )}
             </ScrollReveal>
           </div>
@@ -579,10 +577,10 @@ export function StorefrontExplorer({
                           type="button"
                           onClick={(e) => toggleFavorite(e, property.id)}
                           aria-label={isAr ? "حفظ العقار" : "Save property"}
-                          className={`absolute top-3 end-3 w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-all cursor-pointer ${
+                          className={`absolute top-3 end-3 z-20 w-9 h-9 rounded-full flex items-center justify-center backdrop-blur-md transition-all cursor-pointer ${
                             isSaved
-                              ? "bg-[#B43A36] text-white shadow-md"
-                              : "bg-white/90 text-[#0C1014] hover:bg-white"
+                              ? "bg-[#B43A36] text-white shadow-md scale-105"
+                              : "bg-white/95 text-[#0C1014] hover:bg-white shadow-sm"
                           }`}
                         >
                           <Heart

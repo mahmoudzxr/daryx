@@ -978,11 +978,12 @@ export function ViewingEditorModal({
         .update({
           customer_name: customerName.trim(),
           customer_email: customerEmail.trim(),
-          customer_phone: customerPhone.trim() || null,
           location_note: locationNote.trim(),
           scheduled_at: isoDate,
           status,
-          notes: notes.trim() || null,
+          notes: customerPhone.trim()
+            ? `${notes.trim()} (Phone: ${customerPhone.trim()})`.trim()
+            : notes.trim() || null,
         })
         .eq("id", appointment.id)
         .select("*")
@@ -992,15 +993,16 @@ export function ViewingEditorModal({
       const { data } = await supabase
         .from("appointments")
         .insert({
-          supplier_id: supplierId,
+          supplier_profile_id: supplierId,
           property_id: properties[0]?.id || null,
           customer_name: customerName.trim(),
           customer_email: customerEmail.trim() || "client@daryx.eg",
-          customer_phone: customerPhone.trim() || null,
           location_note: locationNote.trim(),
           scheduled_at: isoDate,
           status,
-          notes: notes.trim() || null,
+          notes: customerPhone.trim()
+            ? `${notes.trim()} (Phone: ${customerPhone.trim()})`.trim()
+            : notes.trim() || null,
         })
         .select("*")
         .single();
